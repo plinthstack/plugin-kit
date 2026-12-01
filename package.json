@@ -33,7 +33,7 @@
 		"@wordpress/stylelint-config": "^27.2.0",
 		"eslint": "^9.39.5",
 		"husky": "^9.1.7",
-		"lint-staged": "^17.6.2",
+		"lint-staged": "^17.6.3",
 		"prettier": "npm:wp-prettier@^3.9.6",
 		"stylelint": "^17.16.0",
 		"stylelint-scss": "^7.5.0"
