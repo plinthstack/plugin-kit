@@ -27,7 +27,7 @@
 		"url": "git+https://github.com/plinthstack/plugin-kit.git"
 	},
 	"dependencies": {
-		"@wordpress/env": "^12.2.0",
+		"@wordpress/env": "^12.3.0",
 		"@wordpress/eslint-plugin": "^28.2.0",
 		"@wordpress/prettier-config": "^5.0.0",
 		"@wordpress/stylelint-config": "^27.2.0",
