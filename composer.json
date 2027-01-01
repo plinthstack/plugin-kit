@@ -35,7 +35,11 @@
 	"extra": {
 		"plugin-kit": {
 			"templates": {
-				".editorconfig": "templates/editorconfig"
+				".editorconfig": "templates/editorconfig",
+				".gitattributes": "templates/gitattributes",
+				".gitignore": "templates/gitignore",
+				".nvmrc": "templates/nvmrc",
+				".php-version": "templates/php-version"
 			}
 		}
 	},

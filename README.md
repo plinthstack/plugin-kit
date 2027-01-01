@@ -30,8 +30,12 @@ Add `"$schema": "./vendor/plinthstack/plugin-kit/schema/plugin-kit.schema.json"`
 | File | Uses from `plugin-kit.json` |
 |---|---|
 | `.editorconfig` | Nothing |
+| `.gitattributes` | Nothing. It keeps development files, including `src/`, out of the release zip |
+| `.gitignore` | Nothing |
+| `.nvmrc` | Nothing. It holds the Node version the kit supports |
+| `.php-version` | `requires_php` |
 
-**A plugin's own lines go in a local section**, which `sync` never changes:
+**A plugin's own lines go in a local section**, which `sync` never changes. `.nvmrc` and `.php-version` hold one value, so they have none and `sync` always sets them:
 
 ```ini
 # plugin-kit:local rules
@@ -41,7 +45,7 @@ indent_size = 8
 ```
 
 - A change anywhere else in the file is overwritten by the next `sync`.
-- `sync` writes nothing at all when it finds a file it didn't generate, or a local section the template no longer has. It names the file and says what to do.
+- `sync` writes nothing at all when it finds a file it didn't generate where a local section belongs, or a local section the template no longer has. It names the file and says what to do.
 - `plugin-kit sync --check` writes nothing and exits 1 with one line per problem. The static workflow runs it.
 
 ### Extend the kit from another package
@@ -201,7 +205,7 @@ module.exports = {
 };
 ```
 
-Its `package.json` sets `"test:e2e": "playwright test"` under `scripts`, and its `.gitignore` lists `artifacts/`, where traces and screenshots of failed tests go. Before the first run on a computer, install the browser with `npx playwright install chromium`.
+Its `package.json` sets `"test:e2e": "playwright test"` under `scripts`. Traces and screenshots of failed tests go in `artifacts/`, which the generated `.gitignore` lists. Before the first run on a computer, install the browser with `npx playwright install chromium`.
 
 - Tests run as the admin on `http://localhost:8888`, wp-env's default, or on `WP_ENV_PORT`'s port. Set `WP_BASE_URL` for any other address. For an HTTPS site with a self-signed certificate, also set `NODE_EXTRA_CA_CERTS` to the certificate's file, or the login fails.
 - If nothing runs there, the setup runs `npm run wp-env start` and waits for it to finish.
