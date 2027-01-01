@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every CI check except the WordPress and database test matrices. The commands come from the workflow files, so they match CI.
+# Runs every CI check except Plugin Check and the WordPress and database test matrices. The commands come from the workflow files, so they match CI.
 set -u
 # shellcheck source=tests/lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -42,7 +42,7 @@ same() {
 }
 
 # A new or renamed job must be added below, or the gate would skip it.
-same "$(yq '.jobs | keys | join(" ")' .github/workflows/ci.yml)" 'php npm static tests database actionlint zizmor'
+same "$(yq '.jobs | keys | join(" ")' .github/workflows/ci.yml)" 'php npm static tests database plugin-check actionlint zizmor'
 report "gate knows every job in ci.yml" $?
 
 # Runs a command quietly, and prints its output only when it fails.

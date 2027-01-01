@@ -74,6 +74,14 @@ jobs:
     with:
       working-directory: tests/plugin
 
+  plugin-check:
+    name: plugin-check
+    uses: ./.github/workflows/plugin-check.yml # zizmor: ignore[self-repository] actionlint rejects $/
+    with:
+      working-directory: tests/plugin
+      # The sample is never released, so a new WordPress version must not fail the kit's CI.
+      ignore-codes: outdated_tested_upto_header
+
   actionlint:
     name: actionlint
     runs-on: ubuntu-latest
