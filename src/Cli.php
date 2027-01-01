@@ -21,31 +21,35 @@ class Cli {
 	 * @return int Exit code: 0 valid, 1 invalid, 2 usage error.
 	 */
 	public static function run( array $argv ): int {
-		$command = $argv[1] ?? '';
-		$rest    = array_slice( $argv, 2 );
-		if ( 'validate' === $command && count( $rest ) <= 1 ) {
-			$path = $rest[0] ?? 'plugin-kit.json';
-			return self::report( Validate::errors( $path ), array( "{$path} is valid" ) );
+		$rest     = array_slice( $argv, 2 );
+		$commands = array(
+			'validate' => fn() => self::report( Validate::errors( $rest[0] ?? 'plugin-kit.json' ), array( ( $rest[0] ?? 'plugin-kit.json' ) . ' is valid' ) ),
+			'sync'     => fn() => $rest ? self::report( Sync::check( '.' ), array( 'Generated files are current' ) ) : self::sync(),
+			'version'  => fn() => self::report( array(), array( Version::read( '.', $rest[0] ?? null ) ) ),
+			'zip'      => fn() => self::report( array(), Zip::build( '.' ) ),
+		);
+		$name     = $argv[1] ?? '';
+		$max      = 'zip' === $name ? 0 : 1;
+		if ( ! isset( $commands[ $name ] ) || count( $rest ) > $max || ( 'sync' === $name && $rest && array( '--check' ) !== $rest ) ) {
+			fwrite( STDERR, "Usage: plugin-kit validate [path]\n       plugin-kit sync [--check]\n       plugin-kit version [tag]\n       plugin-kit zip\n" );
+			return 2;
 		}
-		if ( 'sync' === $command && array( '--check' ) === $rest ) {
-			return self::report( Sync::check( '.' ), array( 'Generated files are current' ) );
+		try {
+			return $commands[ $name ]();
+		} catch ( RuntimeException $exception ) {
+			return self::report( array( $exception->getMessage() ), array() );
 		}
-		if ( 'sync' === $command && ! $rest ) {
-			$result = Sync::write( '.' );
-			$done   = array_map( fn( $file ) => "Wrote {$file}", $result['written'] );
-			return self::report( $result['problems'], $done ? $done : array( 'Generated files are current' ) );
-		}
+	}
 
-		if ( 'zip' === $command && ! $rest ) {
-			try {
-				return self::report( array(), Zip::build( '.' ) );
-			} catch ( RuntimeException $exception ) {
-				return self::report( array( $exception->getMessage() ), array() );
-			}
-		}
-
-		fwrite( STDERR, "Usage: plugin-kit validate [path]\n       plugin-kit sync [--check]\n       plugin-kit zip\n" );
-		return 2;
+	/**
+	 * Writes the generated files.
+	 *
+	 * @return int Exit code.
+	 */
+	private static function sync(): int {
+		$result = Sync::write( '.' );
+		$done   = array_map( fn( $file ) => "Wrote {$file}", $result['written'] );
+		return self::report( $result['problems'], $done ? $done : array( 'Generated files are current' ) );
 	}
 
 	/**

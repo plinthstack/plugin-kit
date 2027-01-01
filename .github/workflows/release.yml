@@ -1,0 +1,250 @@
+name: Release
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: The plugin's folder in the repository.
+        type: string
+        default: .
+      js:
+        description: Run npm ci and npm run build before packing the plugin.
+        type: boolean
+        default: true
+      node-version:
+        description: Node version; defaults to the plugin's .nvmrc.
+        type: string
+        default: ''
+      wordpress-org:
+        description: Also publish the release to wordpress.org.
+        type: boolean
+        default: false
+      readme-only:
+        description: Update only readme.txt and .wordpress-org on wordpress.org, without a release.
+        type: boolean
+        default: false
+      dry-run:
+        description: Build and check everything, and publish nothing.
+        type: boolean
+        default: false
+    secrets:
+      SVN_USERNAME:
+        description: wordpress.org username.
+        required: false
+      SVN_PASSWORD:
+        description: wordpress.org SVN password.
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    if: ${{ !inputs.readme-only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    outputs:
+      slug: ${{ steps.kit.outputs.slug }}
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read plugin-kit.json
+        id: kit
+        run: |
+          jq -r 'if .slug and .requires_php then "slug=\(.slug)", "php=\(.requires_php)"
+            else error("plugin-kit.json needs slug and requires_php") end' plugin-kit.json >>"$GITHUB_OUTPUT"
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ steps.kit.outputs.php }}
+          extensions: zip
+          coverage: none
+
+      # No Composer or npm cache: another workflow could have written to it, and this build is published.
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+        with:
+          ignore-cache: 'yes'
+          working-directory: ${{ inputs.working-directory }}
+
+      - name: Check the version
+        id: version
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=$(composer exec plugin-kit -- version "$GITHUB_REF_NAME")
+          elif [ "$DRY_RUN" = true ]; then
+            version=$(composer exec plugin-kit -- version)
+          else
+            echo "::error::A release runs on a version tag, not on $GITHUB_REF_NAME"
+            exit 1
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+      - if: ${{ inputs.js }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          node-version-file: ${{ !inputs.node-version && format('{0}/.nvmrc', inputs.working-directory) || '' }}
+          package-manager-cache: false
+
+      - name: Build
+        if: ${{ inputs.js }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Pack the plugin
+        run: composer exec plugin-kit -- zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-zip
+          path: ${{ inputs.working-directory }}/dist/${{ steps.kit.outputs.slug }}.zip
+          if-no-files-found: error
+
+  # Its own job, so the wordpress.org password is never in reach of the plugin's npm and Composer packages.
+  wordpress-org:
+    name: wordpress.org
+    needs: build
+    if: ${{ !cancelled() && (inputs.readme-only || (inputs.wordpress-org && needs.build.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: wordpress-org
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - if: ${{ !inputs.readme-only }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-zip
+          path: ${{ runner.temp }}/release
+
+      - name: Install Subversion
+        run: command -v svn || { sudo apt-get update -qq && sudo apt-get install -qq subversion; }
+
+      - name: Publish to wordpress.org
+        env:
+          README_ONLY: ${{ inputs.readme-only }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          slug=$(jq -er .slug plugin-kit.json)
+          if [ "$DRY_RUN" != true ] && { [ -z "$SVN_USERNAME" ] || [ -z "$SVN_PASSWORD" ]; }; then
+            echo "::error::Publishing to wordpress.org needs the SVN_USERNAME and SVN_PASSWORD secrets"
+            exit 1
+          fi
+          svn=$RUNNER_TEMP/svn
+          svn checkout -q --depth immediates "${SVN_URL:-https://plugins.svn.wordpress.org/$slug}" "$svn"
+          svn update -q --set-depth infinity "$svn/trunk" "$svn/assets"
+          svn update -q --set-depth immediates "$svn/tags"
+
+          stable() { tr -d '\r' <"$1" | sed -n 's/^[Ss]table [Tt]ag:[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p' | sed -n 1p; }
+          live=
+          [ ! -f "$svn/trunk/readme.txt" ] || live=$(stable "$svn/trunk/readme.txt")
+
+          if [ "$README_ONLY" = true ]; then
+            version=$(stable readme.txt)
+            if [ -z "$version" ] || [ "$version" != "$live" ] || [ ! -d "$svn/tags/$version" ]; then
+              echo "::error::readme.txt has Stable tag '$version', but wordpress.org has '$live'; release that version first"
+              exit 1
+            fi
+            # wordpress.org shows the readme of the stable tag, not of trunk.
+            svn update -q "$svn/tags/$version/readme.txt"
+            cp readme.txt "$svn/trunk/readme.txt"
+            cp readme.txt "$svn/tags/$version/readme.txt"
+            message="Update the readme and assets of $version"
+          else
+            if [ -d "$svn/tags/$VERSION" ]; then
+              echo "::notice::Version $VERSION is already on wordpress.org, so nothing was published there"
+              exit 0
+            fi
+            # It would replace the newer version for every site. No readme, and a Stable tag of trunk, count as older.
+            if LIVE=$live php -r 'exit( version_compare( getenv( "VERSION" ), getenv( "LIVE" ), "<" ) ? 0 : 1 );'; then
+              echo "::error::Version $VERSION is older than $live, which is live on wordpress.org"
+              exit 1
+            fi
+            unzip -q "$RUNNER_TEMP/release/$slug.zip" -d "$RUNNER_TEMP/plugin"
+            # Subversion can't turn a file into a folder, or back, unless the old one is removed first.
+            (cd "$RUNNER_TEMP/plugin/$slug" && find . -mindepth 1) | while IFS= read -r path; do
+              new=$RUNNER_TEMP/plugin/$slug/$path old=$svn/trunk/$path
+              if { [ -d "$new" ] && [ -f "$old" ]; } || { [ -f "$new" ] && [ -d "$old" ]; }; then
+                svn rm -q --force "$old@"
+              fi
+            done
+            rsync -rc --delete "$RUNNER_TEMP/plugin/$slug/" "$svn/trunk/"
+            message="Release $VERSION"
+          fi
+          if [ -d .wordpress-org ]; then
+            rsync -rc --delete .wordpress-org/ "$svn/assets/"
+          fi
+
+          cd "$svn"
+          # Without --no-ignore, Subversion skips files such as *.so and *.o.
+          svn add -q --force --no-ignore trunk assets
+          svn status | sed -n 's/^! *//p' | while IFS= read -r file; do svn rm -q "$file@"; done
+          # Otherwise browsers download the images instead of showing them.
+          for type in png:png jpg:jpeg jpeg:jpeg gif:gif svg:svg+xml; do
+            find assets -maxdepth 1 -name "*.${type%%:*}" -exec svn propset -q svn:mime-type "image/${type#*:}" {} \;
+          done
+          [ "$README_ONLY" = true ] || svn cp -q trunk "tags/$VERSION"
+
+          changes=$(svn status -q)
+          if [ -z "$changes" ]; then
+            echo "::notice::wordpress.org is already up to date"
+            exit 0
+          fi
+          echo "$changes"
+          if [ "$DRY_RUN" = true ]; then
+            echo "::notice::Dry run: the changes above were not published"
+            exit 0
+          fi
+          printf '%s' "$SVN_PASSWORD" | svn commit -q -m "$message" --no-auth-cache --non-interactive --username "$SVN_USERNAME" --password-from-stdin
+
+  # Last, so a release that failed on wordpress.org isn't announced on GitHub.
+  github:
+    name: GitHub release
+    needs: [build, wordpress-org]
+    if: ${{ !cancelled() && !inputs.dry-run && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.wordpress-org.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-zip
+          path: release
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          # A rerun finds the release already there, as a draft when the first run stopped halfway.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/*.zip --clobber
+            gh release edit "$GITHUB_REF_NAME" --draft=false
+          else
+            gh release create "$GITHUB_REF_NAME" release/*.zip --verify-tag --title "$VERSION" --generate-notes
+          fi

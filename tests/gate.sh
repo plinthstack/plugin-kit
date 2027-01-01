@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every CI check except Plugin Check and the WordPress and database test matrices. The commands come from the workflow files, so they match CI.
+# Runs every CI check except Plugin Check, the release dry run and the WordPress and database test matrices. The commands come from the workflow files, so they match CI.
 set -u
 # shellcheck source=tests/lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -42,7 +42,7 @@ same() {
 }
 
 # A new or renamed job must be added below, or the gate would skip it.
-same "$(yq '.jobs | keys | join(" ")' .github/workflows/ci.yml)" 'php npm static tests database plugin-check actionlint zizmor'
+same "$(yq '.jobs | keys | join(" ")' .github/workflows/ci.yml)" 'php npm static tests database plugin-check release actionlint zizmor'
 report "gate knows every job in ci.yml" $?
 
 # Runs a command quietly, and prints its output only when it fails.
@@ -86,10 +86,8 @@ git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' 
 	[ -e "$file" ] && printf '%s\0' "$file"
 done | tar --null -cf - -T - | tar -xf - -C "$copy"
 plugin=$copy/tests/plugin
-SLUG=$(jq -r .slug "$plugin/plugin-kit.json")
-PREFIX=$(jq -r .prefix "$plugin/plugin-kit.json")
 php=$(jq -r .requires_php "$plugin/plugin-kit.json")
-export SLUG PREFIX GITHUB_OUTPUT=/dev/null
+export GITHUB_OUTPUT=/dev/null
 check "static: resolve packages for PHP $php" composer config --working-dir="$plugin" platform.php "$php"
 check "static: composer install" composer install --no-interaction --no-progress --working-dir="$plugin"
 job .github/workflows/static.yml static "$plugin"

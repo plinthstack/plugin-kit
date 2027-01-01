@@ -12,4 +12,7 @@ permissions:
 jobs:
   ci:
     name: ci
+    # For ci.yml's release job.
+    permissions:
+      contents: write
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] actionlint rejects $/
