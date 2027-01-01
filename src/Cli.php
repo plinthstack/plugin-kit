@@ -26,12 +26,17 @@ class Cli {
 			'validate' => fn() => self::report( Validate::errors( $rest[0] ?? 'plugin-kit.json' ), array( ( $rest[0] ?? 'plugin-kit.json' ) . ' is valid' ) ),
 			'sync'     => fn() => $rest ? self::report( Sync::check( '.' ), array( 'Generated files are current' ) ) : self::sync(),
 			'version'  => fn() => self::report( array(), array( Version::read( '.', $rest[0] ?? null ) ) ),
+			'check'    => fn() => Check::run( ! $rest ),
 			'zip'      => fn() => self::report( array(), Zip::build( '.' ) ),
 		);
 		$name     = $argv[1] ?? '';
+		$flags    = array(
+			'sync'  => '--check',
+			'check' => '--no-js',
+		);
 		$max      = 'zip' === $name ? 0 : 1;
-		if ( ! isset( $commands[ $name ] ) || count( $rest ) > $max || ( 'sync' === $name && $rest && array( '--check' ) !== $rest ) ) {
-			fwrite( STDERR, "Usage: plugin-kit validate [path]\n       plugin-kit sync [--check]\n       plugin-kit version [tag]\n       plugin-kit zip\n" );
+		if ( ! isset( $commands[ $name ] ) || count( $rest ) > $max || ( $rest && isset( $flags[ $name ] ) && array( $flags[ $name ] ) !== $rest ) ) {
+			fwrite( STDERR, "Usage: plugin-kit validate [path]\n       plugin-kit sync [--check]\n       plugin-kit version [tag]\n       plugin-kit check [--no-js]\n       plugin-kit zip\n" );
 			return 2;
 		}
 		try {

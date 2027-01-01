@@ -19,8 +19,8 @@ check() {
 	fi
 }
 
-check 2 $'Usage: plugin-kit validate [path]\n       plugin-kit sync [--check]\n       plugin-kit version [tag]\n       plugin-kit zip'
-check 2 $'Usage: plugin-kit validate [path]\n       plugin-kit sync [--check]\n       plugin-kit version [tag]\n       plugin-kit zip' sync --chekc
+check 2 $'Usage: plugin-kit validate [path]\n       plugin-kit sync [--check]\n       plugin-kit version [tag]\n       plugin-kit check [--no-js]\n       plugin-kit zip'
+check 2 $'Usage: plugin-kit validate [path]\n       plugin-kit sync [--check]\n       plugin-kit version [tag]\n       plugin-kit check [--no-js]\n       plugin-kit zip' sync --chekc
 check 0 'tests/fixtures/valid.json is valid' validate tests/fixtures/valid.json
 check 1 'slug: The property slug is required' validate tests/fixtures/invalid-missing.json
 check 1 'requires_php: Double value found, but a string is required' validate tests/fixtures/invalid-type.json
