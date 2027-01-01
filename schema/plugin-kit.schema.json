@@ -4,7 +4,7 @@
 	"title": "plugin-kit.json",
 	"type": "object",
 	"additionalProperties": false,
-	"required": [ "slug", "name", "namespace", "prefix", "text_domain", "requires_wp", "requires_php", "tested_up_to", "tier" ],
+	"required": [ "slug", "name", "namespace", "prefix", "text_domain", "requires_wp", "requires_php", "tested_up_to" ],
 	"properties": {
 		"$schema": { "type": "string" },
 		"slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
@@ -14,8 +14,7 @@
 		"text_domain": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
 		"requires_wp": { "$ref": "#/definitions/version" },
 		"requires_php": { "$ref": "#/definitions/version" },
-		"tested_up_to": { "$ref": "#/definitions/version" },
-		"tier": { "enum": [ "free", "premium" ] }
+		"tested_up_to": { "$ref": "#/definitions/version" }
 	},
 	"definitions": {
 		"version": { "type": "string", "pattern": "^\\d+\\.\\d+$" }

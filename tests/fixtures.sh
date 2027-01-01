@@ -23,7 +23,7 @@ check 2 'Usage: plugin-kit validate [path]'
 check 0 'tests/fixtures/valid.json is valid' validate tests/fixtures/valid.json
 check 1 'slug: The property slug is required' validate tests/fixtures/invalid-missing.json
 check 1 'requires_php: Double value found, but a string is required' validate tests/fixtures/invalid-type.json
-check 1 'tier: Does not have a value in the enumeration ["free","premium"]' validate tests/fixtures/invalid-tier.json
+check 1 '(root): The property colour is not defined and the definition does not allow additional properties' validate tests/fixtures/invalid-unknown.json
 check 1 '(root): NULL value found, but an object is required' validate tests/fixtures/invalid-root.json
 
 # Runs PHPCS with a sample config and compares the sniff codes it reports.
