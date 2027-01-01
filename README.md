@@ -204,11 +204,13 @@ Versions come from api.wordpress.org and php.net when the job runs; a PHP releas
 | `exclude` | `[]` | Rows to drop, in the same form |
 | `node-version` | the plugin's `.nvmrc` | Node version for the job |
 
-**Every plugin with wp-env needs this override in its `package.json`**, or `npm audit --audit-level=high` in the static workflow fails. wp-env's Playground dependency pins `isomorphic-git` 1.37.6, which has a high-severity advisory:
+**Every plugin with wp-env needs this override in its `package.json`**, or `npm audit --audit-level=high` in the static workflow fails. wp-env's Playground dependency pins `ws` 8.23.2, which has high-severity advisories:
 
 ```json
-"overrides": { "isomorphic-git": "^1.38.6" }
+"overrides": { "@wordpress/env": { "ws": "^8.23.4" } }
 ```
+
+In a plugin that already has a `package-lock.json`, run `npm audit fix` after adding it, or npm keeps the older, vulnerable Playground packages.
 
 ## Development
 
