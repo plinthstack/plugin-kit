@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Runs static.yml's plugin-kit.json and version steps on copies of tests/plugin with one file changed, and checks which pass.
+# Runs static.yml's plugin-kit.json step and plugin-kit version on copies of tests/plugin with one file changed, and checks which pass.
 # Also checks that no failing check can hide a later one.
 set -u
 # shellcheck source=tests/lib.sh
 . "$(dirname "$0")/lib.sh"
 
+root=$PWD
+
 # Prints the run script of the static.yml step with the given id or name; fails when there is none.
 step() {
 	yq -e ".jobs.static.steps[] | select(.id == \"$1\" or .name == \"$1\") | .run" .github/workflows/static.yml
 }
-if ! read_kit=$(step kit) || ! check=$(step 'Check versions agree'); then
+if ! read_kit=$(step kit) || ! step 'Check versions agree' | grep -qx 'composer exec plugin-kit -- version'; then
 	echo 'FAIL static.yml steps not found'
 	exit 1
 fi
@@ -32,7 +34,7 @@ versions() {
 		# GitHub runs each step with bash -eo pipefail.
 		export GITHUB_OUTPUT=$dir/output
 		bash -eo pipefail -c "$read_kit" 2>&1 || exit 1
-		SLUG=$(sed -n 's/^slug=//p' output) PREFIX=$(sed -n 's/^prefix=//p' output) bash -eo pipefail -c "$check" 2>&1 || exit 1
+		"$root/bin/plugin-kit" version ${tag:+"$tag"} 2>&1 || exit 1
 	)
 	status=$?
 	rm -rf "$dir"
@@ -69,6 +71,10 @@ fails plinthstack-demo.php '/1\.0\.0/d' readme.txt '/^Stable tag/d'
 report "static versions fail when no line is found" $?
 expect="readme.txt not found" fails readme.txt -
 report "static versions fail without readme.txt" $?
+tag=1.0.0 versions >/dev/null && tag=v1.0.0 versions >/dev/null
+report "static versions accept a tag with or without a v" $?
+expect="The tag v1.0.1 doesn't name version 1.0.0" tag=v1.0.1 fails
+report "static versions fail on another tag" $?
 fails plugin-kit.json '/"prefix"/d'
 report "static fails on plugin-kit.json without a prefix" $?
 fails plugin-kit.json '/"requires_php"/d'

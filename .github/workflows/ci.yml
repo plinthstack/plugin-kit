@@ -48,6 +48,8 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --no-progress
       - run: npm ci
+      - name: Install Subversion for the release test
+        run: command -v svnadmin || { sudo apt-get update -qq && sudo apt-get install -qq subversion; }
       - run: npm test
       - name: Check the packed files
         shell: bash
@@ -81,6 +83,16 @@ jobs:
       working-directory: tests/plugin
       # The sample is never released, so a new WordPress version must not fail the kit's CI.
       ignore-codes: outdated_tested_upto_header
+
+  release:
+    name: release
+    # The release workflow's last job asks for write access, and GitHub checks that even though a dry run skips it.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml # zizmor: ignore[self-repository] actionlint rejects $/
+    with:
+      working-directory: tests/plugin
+      dry-run: true
 
   actionlint:
     name: actionlint

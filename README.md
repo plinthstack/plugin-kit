@@ -67,6 +67,14 @@ indent_size = 8
 
 **JSON files have no comments, so they have no local section.** `sync` sets only the keys in the table above and leaves every other key to the plugin, in a file the plugin wrote itself too. For settings on one computer, such as another WordPress version, use `.wp-env.override.json`.
 
+### Check the version
+
+`vendor/bin/plugin-kit version [tag]` prints the plugin's version. It exits 1 unless these agree, and name the tag when there is one, with or without a leading `v`:
+
+1. The `Version` header in `<slug>.php`.
+2. `define( '<PREFIX>_VERSION', '…' );` in the same file.
+3. The `Stable tag` in `readme.txt`.
+
 ### Build the release zip
 
 `vendor/bin/plugin-kit zip` writes `dist/<slug>.zip`. Run it from the plugin's folder after `composer install` and `npm run build`. The zip holds:
@@ -263,9 +271,9 @@ jobs:
 
 `@v1` exists from the kit's first release; until then, use `@main`. The job runs these in order. A failed check does not stop the later ones, so one run reports them all; a failed `composer install` or `npm ci` skips only the checks that need it:
 
-1. Reads `slug`, `prefix` and `requires_php` from `plugin-kit.json`.
+1. Reads `requires_php` from `plugin-kit.json`.
 2. Validates `plugin-kit.json` with `plugin-kit validate`, after `composer install`, then checks the generated files with `plugin-kit sync --check`.
-3. Fails unless the `Version` header in `<slug>.php`, its `define( '<PREFIX>_VERSION', '…' );` and `readme.txt`'s `Stable tag` agree.
+3. Fails unless the plugin's [versions agree](#check-the-version).
 4. `composer run lint`, `composer run analyze`, then `composer audit`.
 5. `npm ci`, `npm run lint:js`, `npm run lint:css`, `npm run test:js` (only with `js-tests: true`), `npm run build`, then `npm audit --audit-level=high`.
 
@@ -366,6 +374,60 @@ jobs:
 - It runs the latest Plugin Check on the latest WordPress, so a new release of either can add errors. After a WordPress release, it fails until `tested_up_to` in `plugin-kit.json` is raised and `plugin-kit sync` is run.
 - A branch rule requires the `plugin-check / Plugin Check` check.
 
+### Release workflow
+
+Pushing a version tag builds the release zip and attaches it to a GitHub release. With `wordpress-org: true` it is published on wordpress.org first:
+
+```yaml
+on:
+  push:
+    tags: [ 'v*' ]
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: plinthstack/plugin-kit/.github/workflows/release.yml@v1
+    with:
+      wordpress-org: true
+    secrets: inherit
+```
+
+It stops before publishing anything when the tag doesn't name the [plugin's version](#check-the-version), or the version is older than the one live on wordpress.org.
+
+| Input | Default | Purpose |
+|---|---|---|
+| `working-directory` | `.` | The plugin's folder in the repository |
+| `js` | `true` | `false` skips `npm ci` and `npm run build` |
+| `node-version` | the plugin's `.nvmrc` | Node version for the job |
+| `wordpress-org` | `false` | `true` also publishes on wordpress.org |
+| `readme-only` | `false` | `true` updates only `readme.txt` and the `.wordpress-org` images on wordpress.org, and makes no release |
+| `dry-run` | `false` | `true` builds and checks everything and lists the wordpress.org changes, but publishes nothing. It also runs without a tag |
+
+To publish on wordpress.org:
+
+1. Submit the plugin by hand once. wordpress.org opens its repository after the review.
+2. Under **Settings → Environments**, create `wordpress-org` and add the secrets `SVN_USERNAME` and `SVN_PASSWORD`. wordpress.org has a separate SVN password in your profile there.
+3. Add yourself as a required reviewer of that environment to approve each publication by hand.
+4. Keep the banner, icon and screenshots in `.wordpress-org/`. The workflow deletes the ones on wordpress.org that aren't there.
+
+**Between releases**, such as after a WordPress release, a second workflow started by hand updates the readme:
+
+```yaml
+on: workflow_dispatch
+
+jobs:
+  readme:
+    permissions:
+      contents: write
+    uses: plinthstack/plugin-kit/.github/workflows/release.yml@v1
+    with:
+      readme-only: true
+    secrets: inherit
+```
+
+It never uploads code, and stops when `Stable tag` isn't the version live on wordpress.org.
+
 ## Development
 
 ### Tests
@@ -388,13 +450,14 @@ Run `vendor/bin/phpcs` or `vendor/bin/phpstan analyse --memory-limit=1G` to chec
 3. Stylelint on the samples in `tests/stylelint/` the same way, then on Prettier-formatted stylesheets to check its fixes leave Prettier nothing to change.
 4. Lint-staged in a throwaway git repo, staging the PHPCS, ESLint, stylelint and Prettier samples to check which commits it blocks. It needs `composer install` first.
 5. The Playwright config, with each variable that changes its address, that it finds tests in a plugin's own `testDir`, and that it starts wp-env only when the site is down. No browser runs.
-6. The static workflow's `plugin-kit.json` and version steps, on copies of `tests/plugin` with versions changed or lines removed, then that every check is set to run after one fails and every zizmor suppression gives a reason.
+6. The static workflow's `plugin-kit.json` step and `plugin-kit version`, on copies of `tests/plugin` with versions changed or lines removed, then that every check is set to run after one fails and every zizmor suppression gives a reason.
 7. The tests workflow's matrix step, with fixed versions and each input.
-8. Every Markdown file's relative links, heading anchors and `path:line` references, and that the input tables above match the workflows, then the same check on a repo with one of each problem.
+8. The release workflow's wordpress.org step, against a local Subversion repository. It needs `svn`, `svnadmin`, `rsync` and `zip`.
+9. Every Markdown file's relative links, heading anchors and `path:line` references, and that the input tables above match the workflows, then the same check on a repo with one of each problem.
 
-Suites 6 to 8 need the Go `yq` (mikefarah/yq) v4, not the Python one. All eight suites run even when one fails.
+Suites 6 to 9 need the Go `yq` (mikefarah/yq) v4, not the Python one. All nine suites run even when one fails.
 
-`tests/gate.sh` runs every CI check except Plugin Check and the WordPress and database test matrices, with the commands read from the workflow files. The sample plugin runs in a clean copy, as in CI. The script needs Composer, Docker, `gh` and `yq`, and switches to a supported Node version when nvm has one. PHP checks use the local PHP version, and it prints a note when that differs from CI's.
+`tests/gate.sh` runs every CI check except Plugin Check, the release dry run and the WordPress and database test matrices, with the commands read from the workflow files. The sample plugin runs in a clean copy, as in CI. The script needs Composer, Docker, `gh` and `yq`, and switches to a supported Node version when nvm has one. PHP checks use the local PHP version, and it prints a note when that differs from CI's.
 
 ### CI
 
@@ -408,6 +471,7 @@ CI runs on every pull request and each push to `main`. `weekly.yml` also runs it
 | `tests` | `tests.yml` on the sample plugin, with the default rows, browser tests included |
 | `database` | `database.yml` on the sample plugin, with the default databases |
 | `plugin-check` | `plugin-check.yml` on the sample plugin, without the rule that `Tested up to` names the latest WordPress |
+| `release` | `release.yml` on the sample plugin as a dry run, without wordpress.org |
 | `actionlint` | `.github/workflows/`; run it locally with `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12` |
 | `zizmor` | Security of `.github/`, including pinned actions with known vulnerabilities; run it locally with `GH_TOKEN="$(gh auth token)" docker run --rm -v "$PWD":/repo -w /repo -e GH_TOKEN ghcr.io/zizmorcore/zizmor:1.34.0 --strict-collection .github`. Suppress a finding with `# zizmor: ignore[<audit>] <reason>` on its line |
 

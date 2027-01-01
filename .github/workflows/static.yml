@@ -45,8 +45,8 @@ jobs:
       - name: Read plugin-kit.json
         id: kit
         run: |
-          jq -r 'if .slug and .prefix and .requires_php then "slug=\(.slug)", "prefix=\(.prefix)", "php=\(.requires_php)"
-            else error("plugin-kit.json needs slug, prefix and requires_php") end' plugin-kit.json >>"$GITHUB_OUTPUT"
+          jq -r 'if .requires_php then "php=\(.requires_php)"
+            else error("plugin-kit.json needs requires_php") end' plugin-kit.json >>"$GITHUB_OUTPUT"
 
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
@@ -68,25 +68,8 @@ jobs:
         run: composer exec plugin-kit -- sync --check
 
       - name: Check versions agree
-        if: ${{ !cancelled() && steps.kit.outcome == 'success' }}
-        env:
-          SLUG: ${{ steps.kit.outputs.slug }}
-          PREFIX: ${{ steps.kit.outputs.prefix }}
-        run: |
-          constant=$(tr '[:lower:]' '[:upper:]' <<<"${PREFIX}_VERSION")
-          # WordPress and wordpress.org trim these values and read the first match, so trailing space or CRLF is not a mismatch.
-          first() { sed -n "$1" "$2" | sed -n 1p; }
-          for file in "$SLUG.php" readme.txt; do
-            [ -f "$file" ] || { echo "::error::$file not found"; exit 1; }
-          done
-          header=$(first 's/^[[:space:]]*\*[[:space:]]*Version:[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p' "$SLUG.php")
-          defined=$(first "s/^[[:space:]]*define([[:space:]]*'$constant',[[:space:]]*'\([^']*\)'[[:space:]]*);.*$/\1/p" "$SLUG.php")
-          stable=$(first 's/^Stable tag:[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p' readme.txt)
-          # A renamed line extracts as empty, and three empty strings agree.
-          if [ -z "$header" ] || [ "$header" != "$defined" ] || [ "$header" != "$stable" ]; then
-            echo "::error::Version mismatch: $SLUG.php header '$header', $constant '$defined', readme.txt Stable tag '$stable'"
-            exit 1
-          fi
+        if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
+        run: composer exec plugin-kit -- version
 
       - name: Lint PHP
         if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
