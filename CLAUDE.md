@@ -49,7 +49,7 @@ These aren't in any file, so update this table in the same session as a change.
 |---|---|
 | Merging | Squash only; the PR title is the commit, with no body; the branch is deleted |
 | "Protect main" ruleset | Signed commits, one approval, resolved threads, no force push or deletion; admins can bypass it on a pull request |
-| Required checks | `php`, `npm`, `static / Lint, analyse and build`, `tests / Result`, `actionlint`, `zizmor` |
+| Required checks | `php`, `npm`, `static / Lint, analyse and build`, `tests / Result`, `database / Result`, `actionlint`, `zizmor` |
 | Actions token | Read-only |
 | Security | Dependabot alerts and updates, secret scanning, push protection and private vulnerability reporting are on |
 | Wiki | Off |
