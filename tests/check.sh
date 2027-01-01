@@ -18,6 +18,7 @@ fi
 for tool in composer npm; do
 	cat >"$dir/bin/$tool" <<-'SH'
 		#!/usr/bin/env bash
+		echo "$(basename "$0") ran" >&2
 		echo "$(basename "$0") $* timeout=$COMPOSER_PROCESS_TIMEOUT" >>"$CALLS"
 		[[ -z "$FAILS" || "$*" != *$FAILS* ]]
 	SH
@@ -27,7 +28,7 @@ done
 # Runs the command with the given arguments; its output goes to $out, its exit code to $code and the calls it made to $calls.
 run() {
 	: >"$dir/calls"
-	out=$(env -u COMPOSER_BINARY -u GITHUB_ACTIONS PATH="$dir/bin:$PATH" CALLS="$dir/calls" FAILS="${fails:-}" ${github:+GITHUB_ACTIONS=true} vendor/bin/plugin-kit check "$@" 2>&1)
+	out=$(env -u COMPOSER_BINARY -u GITHUB_ACTIONS PATH="$dir/bin:$PATH" CALLS="$dir/calls" FAILS="${fails:-}" ${github:+GITHUB_ACTIONS=true} vendor/bin/plugin-kit check "$@" 2>"$dir/errors")
 	code=$?
 	calls=$(sed 's/ timeout=0$//' "$dir/calls")
 }
@@ -68,5 +69,7 @@ report "check fails on an invalid plugin-kit.json" $?
 mv plugin-kit.json.bak plugin-kit.json && run
 [ $code -eq 1 ] && [ "$(grep '^FAIL ' <<<"$out")" = $'FAIL Generated files\nFAIL Versions' ]
 report "check fails on an outdated file and a different version" $?
+grep -A1 '^== Versions' <<<"$out" | grep -q '^Version mismatch: ' && grep -A1 '^== PHP lint' <<<"$out" | grep -qx 'composer ran' && [ ! -s "$dir/errors" ]
+report "check prints each message under its own check, in one stream" $?
 
 finish

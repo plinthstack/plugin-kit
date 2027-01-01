@@ -8,6 +8,7 @@
 namespace PlinthStack\PluginKit;
 
 use Closure;
+use RuntimeException;
 
 /**
  * The checks the static workflow runs, in one command, so a plugin gets the same result before a push.
@@ -26,7 +27,7 @@ class Check {
 		$failed  = false;
 		foreach ( self::checks( $js && is_file( 'package.json' ) ) as $name => $check ) {
 			fwrite( STDOUT, ( $github ? '::group::' : "\n== " ) . "{$name}\n" );
-			$passed = 0 === ( $check instanceof Closure ? $check() : self::start( $check ) );
+			$passed = $check instanceof Closure ? self::report( $check ) : self::start( $check );
 			if ( $github ) {
 				fwrite( STDOUT, "::endgroup::\n" . ( $passed ? '' : "::error::{$name} failed\n" ) );
 			}
@@ -38,17 +39,20 @@ class Check {
 	}
 
 	/**
-	 * Returns each check, as a command or as a function that returns an exit code.
+	 * Returns each check, as a command or as a function that returns its problems.
 	 *
 	 * @param bool $js Whether to include the npm checks.
-	 * @return array<string, list<string>|Closure(): int>
+	 * @return array<string, list<string>|Closure(): string[]>
 	 */
 	private static function checks( bool $js ): array {
 		$composer = Process::composer();
 		$checks   = array(
-			'plugin-kit.json'         => fn() => Cli::run( array( 'plugin-kit', 'validate' ) ),
-			'Generated files'         => fn() => Cli::run( array( 'plugin-kit', 'sync', '--check' ) ),
-			'Versions'                => fn() => Cli::run( array( 'plugin-kit', 'version' ) ),
+			'plugin-kit.json'         => fn() => Validate::errors( 'plugin-kit.json' ),
+			'Generated files'         => fn() => Sync::check( '.' ),
+			'Versions'                => function (): array {
+				Version::read( '.' );
+				return array();
+			},
 			'PHP lint'                => array( ...$composer, 'run-script', 'lint' ),
 			'PHP analysis'            => array( ...$composer, 'run-script', 'analyze' ),
 			'Composer security audit' => array( ...$composer, 'audit' ),
@@ -69,16 +73,34 @@ class Check {
 	}
 
 	/**
+	 * Runs one of the kit's own checks and prints its problems.
+	 *
+	 * @param Closure $check Returns the problems.
+	 * @return bool Whether there were none.
+	 *
+	 * @phpstan-param Closure(): string[] $check
+	 */
+	private static function report( Closure $check ): bool {
+		try {
+			$problems = $check();
+		} catch ( RuntimeException $exception ) {
+			$problems = array( $exception->getMessage() );
+		}
+		fwrite( STDOUT, $problems ? implode( "\n", $problems ) . "\n" : '' );
+		return ! $problems;
+	}
+
+	/**
 	 * Runs a command with its output shown as it comes.
 	 *
 	 * @param array $command The command and its arguments.
-	 * @return int Its exit code.
+	 * @return bool Whether it exited 0.
 	 *
 	 * @phpstan-param list<string> $command
 	 */
-	private static function start( array $command ): int {
-		// Composer stops a script after 5 minutes otherwise.
-		$process = proc_open( $command, array( STDIN, STDOUT, STDERR ), $pipes, null, array( 'COMPOSER_PROCESS_TIMEOUT' => '0' ) + getenv() );
-		return is_resource( $process ) ? proc_close( $process ) : 1;
+	private static function start( array $command ): bool {
+		// Errors go to the same stream, since Composer passes two on out of order. It also stops a script after 5 minutes, unless told not to.
+		$process = proc_open( $command, array( STDIN, STDOUT, STDOUT ), $pipes, null, array( 'COMPOSER_PROCESS_TIMEOUT' => '0' ) + getenv() );
+		return is_resource( $process ) && 0 === proc_close( $process );
 	}
 }
