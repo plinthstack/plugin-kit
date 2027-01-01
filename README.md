@@ -233,8 +233,11 @@ Run `vendor/bin/phpcs` or `vendor/bin/phpstan analyse --memory-limit=1G` to chec
 4. Lint-staged in a throwaway git repo, staging the PHPCS, ESLint, stylelint and Prettier samples to check which commits it blocks. It needs `composer install` first.
 5. The static workflow's `plugin-kit.json` and version steps, on copies of `tests/plugin` with versions changed or lines removed, then that every check is set to run after one fails and every zizmor suppression gives a reason.
 6. The tests workflow's matrix step, with fixed versions and each input.
+7. Every Markdown file's relative links, heading anchors and `path:line` references, and that the input tables above match the workflows, then the same check on a repo with one of each problem.
 
-Suites 5 and 6 need the Go `yq` (mikefarah/yq) v4, not the Python one. All six suites run even when one fails.
+Suites 5 to 7 need the Go `yq` (mikefarah/yq) v4, not the Python one. All seven suites run even when one fails.
+
+`tests/gate.sh` runs every CI check except the WordPress test matrix, with the commands read from the workflow files. The sample plugin runs in a clean copy, as in CI. The script needs Composer, Docker, `gh` and `yq`, and switches to a supported Node version when nvm has one. PHP checks use the local PHP version, and it prints a note when that differs from CI's.
 
 ### CI
 
