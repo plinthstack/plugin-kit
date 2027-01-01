@@ -231,7 +231,7 @@ Run `vendor/bin/phpcs` or `vendor/bin/phpstan analyse --memory-limit=1G` to chec
 2. ESLint on the samples in `tests/eslint/`, with the kit's config and a plugin override, compared with each expected list of rule IDs, then on a plugin-shaped folder to check it skips `build/` and `vendor/`.
 3. Stylelint on the samples in `tests/stylelint/` the same way, then on Prettier-formatted stylesheets to check its fixes leave Prettier nothing to change.
 4. Lint-staged in a throwaway git repo, staging the PHPCS, ESLint, stylelint and Prettier samples to check which commits it blocks. It needs `composer install` first.
-5. The static workflow's `plugin-kit.json` and version steps, on copies of `tests/plugin` with versions changed or lines removed, then that every check is set to run after one fails.
+5. The static workflow's `plugin-kit.json` and version steps, on copies of `tests/plugin` with versions changed or lines removed, then that every check is set to run after one fails and every zizmor suppression gives a reason.
 6. The tests workflow's matrix step, with fixed versions and each input.
 
 Suites 5 and 6 need the Go `yq` (mikefarah/yq) v4, not the Python one. All six suites run even when one fails.
@@ -247,6 +247,7 @@ CI runs on every pull request and each push to `main`. `weekly.yml` also runs it
 | `static` | `static.yml` on the sample plugin in `tests/plugin`, with `js-tests` on |
 | `tests` | `tests.yml` on the sample plugin, with the default rows |
 | `actionlint` | `.github/workflows/`; run it locally with `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12` |
+| `zizmor` | Security of `.github/`, including pinned actions with known vulnerabilities; run it locally with `GH_TOKEN="$(gh auth token)" docker run --rm -v "$PWD":/repo -w /repo -e GH_TOKEN ghcr.io/zizmorcore/zizmor:1.34.0 --strict-collection .github`. Suppress a finding with `# zizmor: ignore[<audit>] <reason>` on its line |
 
 A new shared config goes in `package.json` `files` and `exports`, and, with every file path it packs, in the `npm` job's expected list.
 
@@ -255,6 +256,6 @@ A new shared config goes in `package.json` `files` and `exports`, and, with ever
 ### Dependencies
 
 - Dependabot checks the Composer, npm and GitHub Actions dependencies weekly, for releases at least 7 days old. Each ecosystem gets one PR for its minor and patch updates, and one PR per major update. Composer and npm security updates skip the wait.
-- Every action is pinned to a commit SHA with its release in a comment, and Dependabot updates both. The comment uses the release's exact name, such as `v7.0.1` or `2.41.0`. GitHub sends no security alerts for actions pinned this way, so a fix arrives with the weekly update, or sooner by changing the pin by hand.
-- The actionlint image is pinned by tag and digest in `ci.yml` and bumped by hand, since Dependabot skips `docker://` references.
+- Every action is pinned to a commit SHA with its release in a comment, and Dependabot updates both. The comment uses the release's exact name, such as `v7.0.1` or `2.41.0`. GitHub sends no security alerts for actions pinned this way; the `zizmor` job fails on a vulnerable one instead, and the fix is to change the pin.
+- The actionlint and zizmor images are pinned by tag and digest in `ci.yml` and bumped by hand, since Dependabot skips `docker://` references.
 - Dependabot skips major versions of ESLint, stylelint and stylelint-scss (see ESLint and Stylelint above) and of PHPUnit, which the WordPress test library needs at 9.

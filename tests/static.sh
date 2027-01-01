@@ -74,13 +74,25 @@ report "static fails on plugin-kit.json without a prefix" $?
 fails plugin-kit.json '/"requires_php"/d'
 report "static fails on plugin-kit.json without requires_php" $?
 
+# Passes when its argument is empty.
+empty() {
+	[ -z "$1" ]
+}
+
 # Prints each check whose condition does not hold both the cancelled guard and its own install step.
 unguarded() {
 	yq '.jobs.static.steps[] | select(.run and .id != "kit") | [.name // .run, (.run | test("^composer ") | tostring), (.run | test("^npm (run|audit)") | tostring), .if // ""] | @tsv' .github/workflows/static.yml |
 		awk -F '\t' '{ want = $2 == "true" ? "steps.composer.outcome" : $3 == "true" ? "steps.npm.outcome" : "steps." }
 			!index( $4, "!cancelled()" ) || !index( $4, want ) { print $1 } END { if ( NR < 10 ) print "too few steps read" }'
 }
-[ -z "$(unguarded)" ]
+empty "$(unguarded)"
 report "static runs every check after one fails" $?
+
+# Prints each zizmor suppression in the workflows that gives no reason.
+unexplained() {
+	grep -rnE 'zizmor: *ignore\[[^]]*\][[:space:]]*$' .github
+}
+empty "$(unexplained)"
+report "workflows give a reason for every zizmor suppression" $?
 
 finish
