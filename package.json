@@ -28,7 +28,7 @@
 	},
 	"dependencies": {
 		"@wordpress/env": "^12.4.1",
-		"@wordpress/eslint-plugin": "^28.2.0",
+		"@wordpress/eslint-plugin": "^30.0.1",
 		"@wordpress/prettier-config": "^5.4.1",
 		"@wordpress/stylelint-config": "^27.2.0",
 		"eslint": "^9.39.5",
