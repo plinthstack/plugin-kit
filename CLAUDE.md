@@ -12,7 +12,7 @@ Shared tooling and scaffold for PlinthStack WordPress plugins, shipped as a Comp
 | `phpcs/`, `phpstan/` | The shared PHP configs that plugins include |
 | `eslint.config.js`, `lint-staged.config.js`, `playwright.config.js` (with `playwright.global-setup.js`), `prettier.config.js`, `stylelint.config.js` | The shared npm configs that plugins extend |
 | `phpcs.xml`, `phpstan.neon.dist` | The kit's checks on its own PHP |
-| `.github/workflows/static.yml`, `.github/workflows/tests.yml`, `.github/workflows/database.yml` | Reusable workflows that plugins call |
+| `.github/workflows/static.yml`, `.github/workflows/tests.yml`, `.github/workflows/database.yml`, `.github/workflows/plugin-check.yml` | Reusable workflows that plugins call |
 | `.github/workflows/ci.yml`, `.github/workflows/weekly.yml` | The kit's own CI, and its Monday run |
 | `tests/plugin/` | The sample plugin CI runs the reusable workflows on |
 | `tests/*.sh`, `tests/docs.mjs` | The test suites; each `tests/<name>/` folder holds a suite's samples |
@@ -21,7 +21,7 @@ Shared tooling and scaffold for PlinthStack WordPress plugins, shipped as a Comp
 
 | Command | Runs |
 |---|---|
-| `tests/gate.sh` | Every CI check except the WordPress and database test matrices |
+| `tests/gate.sh` | Every CI check except Plugin Check and the WordPress and database test matrices |
 | `composer test` | The PHP checks and tests |
 | `npm test` | The npm, workflow and docs tests |
 | `tests/<name>.sh` | One suite |

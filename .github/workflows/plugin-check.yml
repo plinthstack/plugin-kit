@@ -1,0 +1,85 @@
+name: Plugin Check
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: The plugin's folder in the repository.
+        type: string
+        default: .
+      js:
+        description: Run npm ci and npm run build before packing the plugin.
+        type: boolean
+        default: true
+      node-version:
+        description: Node version; defaults to the plugin's .nvmrc.
+        type: string
+        default: ''
+      ignore-codes:
+        description: Plugin Check codes to ignore, separated by commas.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Plugin Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read plugin-kit.json
+        id: kit
+        run: |
+          jq -r 'if .slug and .requires_php then "slug=\(.slug)", "php=\(.requires_php)"
+            else error("plugin-kit.json needs slug and requires_php") end' plugin-kit.json >>"$GITHUB_OUTPUT"
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ steps.kit.outputs.php }}
+          extensions: zip
+          coverage: none
+
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+        with:
+          working-directory: ${{ inputs.working-directory }}
+
+      - if: ${{ inputs.js }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          node-version-file: ${{ !inputs.node-version && format('{0}/.nvmrc', inputs.working-directory) || '' }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+      - name: Build
+        if: ${{ inputs.js }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Pack the plugin
+        env:
+          SLUG: ${{ steps.kit.outputs.slug }}
+        run: |
+          composer exec plugin-kit -- zip
+          unzip -q "dist/$SLUG.zip" -d "$RUNNER_TEMP/plugin-check"
+
+      - name: Run Plugin Check
+        uses: WordPress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
+        with:
+          build-dir: ${{ runner.temp }}/plugin-check/${{ steps.kit.outputs.slug }}
+          slug: ${{ steps.kit.outputs.slug }}
+          ignore-codes: ${{ inputs.ignore-codes }}
+          # Without a token it posts no PR comment, which would need write access. Errors still show on the run.
+          repo-token: ''
