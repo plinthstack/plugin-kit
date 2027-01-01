@@ -15,6 +15,10 @@ on:
         description: Add a multisite row on the latest WordPress and PHP.
         type: boolean
         default: true
+      e2e:
+        description: Also run npm run build and npm run test:e2e in every row but multisite.
+        type: boolean
+        default: true
       include:
         description: 'JSON array of extra rows, such as [{"wp": "6.8", "php": "8.3"}]; "floor" and "latest" are allowed.'
         type: string
@@ -167,6 +171,7 @@ jobs:
 
       # Trunk may fail: its steps fail without failing the job, so the Result job still passes.
       - name: Start WordPress
+        id: wordpress
         continue-on-error: ${{ matrix.experimental }}
         env:
           # The mirror has no trunk branch; its default branch is master.
@@ -174,7 +179,32 @@ jobs:
           WP_ENV_PHP_VERSION: ${{ matrix.php }}
         run: npm run wp-env start
 
+      # The multisite row is skipped: only its PHPUnit run is a network, the site in the browser is not.
+      - name: Build and install the browser
+        id: browser
+        if: ${{ !cancelled() && inputs.e2e && !matrix.multisite && steps.wordpress.outcome == 'success' }}
+        continue-on-error: ${{ matrix.experimental }}
+        run: |
+          npm run build
+          npx --no-install playwright install --with-deps --only-shell chromium
+
+      - name: Run end-to-end tests
+        id: e2e
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        continue-on-error: ${{ matrix.experimental }}
+        run: npm run test:e2e
+
+      - name: Keep the traces and screenshots of failed end-to-end tests
+        if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-wp-${{ matrix.wp }}-php-${{ matrix.php }}
+          path: ${{ inputs.working-directory }}/artifacts/test-results
+          retention-days: 7
+
+      # Last, because WordPress's test suite wipes the site it runs on.
       - name: Run PHP unit tests
+        if: ${{ !cancelled() && steps.wordpress.outcome == 'success' }}
         continue-on-error: ${{ matrix.experimental }}
         run: npm run ${{ matrix.multisite && 'test:php:multisite' || 'test:php' }}
 

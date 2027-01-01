@@ -8,7 +8,8 @@
 		"test:js": "node --test \"src/**/*.test.js\"",
 		"wp-env": "wp-env",
 		"test:php": "wp-env run cli --env-cwd=wp-content/plugins/$(basename \"$PWD\") vendor/bin/phpunit",
-		"test:php:multisite": "wp-env run cli --env-cwd=wp-content/plugins/$(basename \"$PWD\") env WP_MULTISITE=1 vendor/bin/phpunit"
+		"test:php:multisite": "wp-env run cli --env-cwd=wp-content/plugins/$(basename \"$PWD\") env WP_MULTISITE=1 vendor/bin/phpunit",
+		"test:e2e": "playwright test"
 	},
 	"devDependencies": {
 		"@plinthstack/plugin-kit": "file:../.."
