@@ -179,10 +179,6 @@ jobs:
           WP_ENV_PHP_VERSION: ${{ matrix.php }}
         run: npm run wp-env start
 
-      - name: Run PHP unit tests
-        continue-on-error: ${{ matrix.experimental }}
-        run: npm run ${{ matrix.multisite && 'test:php:multisite' || 'test:php' }}
-
       # The multisite row is skipped: only its PHPUnit run is a network, the site in the browser is not.
       - name: Build and install the browser
         id: browser
@@ -205,6 +201,12 @@ jobs:
           name: e2e-wp-${{ matrix.wp }}-php-${{ matrix.php }}
           path: ${{ inputs.working-directory }}/artifacts/test-results
           retention-days: 7
+
+      # Last, because WordPress's test suite wipes the site it runs on.
+      - name: Run PHP unit tests
+        if: ${{ !cancelled() && steps.wordpress.outcome == 'success' }}
+        continue-on-error: ${{ matrix.experimental }}
+        run: npm run ${{ matrix.multisite && 'test:php:multisite' || 'test:php' }}
 
   # Matrix job names change with each WordPress and PHP release, so a branch rule requires this one instead.
   result:
