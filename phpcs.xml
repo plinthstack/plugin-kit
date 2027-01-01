@@ -37,6 +37,16 @@
 	<rule ref="WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_put_contents">
 		<severity>0</severity>
 	</rule>
+	<!-- It builds the release zip in a temporary folder it deletes, with git and Composer. -->
+	<rule ref="WordPressVIPMinimum.Functions.RestrictedFunctions.directory_rmdir">
+		<severity>0</severity>
+	</rule>
+	<rule ref="WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_unlink">
+		<severity>0</severity>
+	</rule>
+	<rule ref="WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open">
+		<severity>0</severity>
+	</rule>
 	<!-- wp_json_encode() exists only inside WordPress. -->
 	<rule ref="WordPress.WP.AlternativeFunctions.json_encode_json_encode">
 		<severity>0</severity>

@@ -42,7 +42,8 @@
 				".php-version": "templates/php-version",
 				".wp-env.json": "templates/wp-env.json",
 				"composer.json": "templates/composer.json",
-				"phpunit.xml.dist": "templates/phpunit.xml"
+				"phpunit.xml.dist": "templates/phpunit.xml",
+				"uninstall.php": "templates/uninstall.php"
 			},
 			"lines": {
 				"{{ slug }}.php": "templates/lines/plugin-header",
@@ -57,7 +58,8 @@
 			"phpcs -q",
 			"phpstan analyse --memory-limit=1G --no-progress",
 			"tests/fixtures.sh",
-			"tests/sync.sh"
+			"tests/sync.sh",
+			"tests/zip.sh"
 		]
 	},
 	"config": {
