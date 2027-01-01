@@ -1,0 +1,15 @@
+name: Weekly
+
+on:
+  # Its own file, so GitHub disabling an inactive schedule never stops CI on pull requests.
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ci
+    uses: ./.github/workflows/ci.yml
