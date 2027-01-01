@@ -23,7 +23,7 @@ class Sync {
 	public static function check( string $dir ): array {
 		return self::each(
 			$dir,
-			fn( Template $template, string $target, ?string $current ): array => null === $current
+			fn( GeneratedFile $template, string $target, ?string $current ): array => null === $current
 				? array( "{$target}: missing; run plugin-kit sync" )
 				: $template->problems( $current )
 		);
@@ -39,7 +39,7 @@ class Sync {
 		$files    = array();
 		$problems = self::each(
 			$dir,
-			function ( Template $template, string $target, ?string $current ) use ( &$files ): array {
+			function ( GeneratedFile $template, string $target, ?string $current ) use ( &$files ): array {
 				$content = $template->render( $current );
 				if ( $content !== $current ) {
 					$files[ $target ] = $content;
@@ -70,7 +70,7 @@ class Sync {
 	 * @param callable $callback Takes the template, its target and the target's content, and returns problems.
 	 * @return string[]
 	 *
-	 * @phpstan-param callable(Template, string, ?string): string[] $callback
+	 * @phpstan-param callable(GeneratedFile, string, ?string): string[] $callback
 	 */
 	private static function each( string $dir, callable $callback ): array {
 		$problems = Validate::errors( "{$dir}/plugin-kit.json" );
@@ -86,8 +86,9 @@ class Sync {
 
 		foreach ( $templates as $target => $source ) {
 			try {
-				$current = is_file( "{$dir}/{$target}" ) ? (string) file_get_contents( "{$dir}/{$target}" ) : null;
-				array_push( $problems, ...$callback( new Template( $target, $source, $values ), $target, $current ) );
+				$current  = is_file( "{$dir}/{$target}" ) ? (string) file_get_contents( "{$dir}/{$target}" ) : null;
+				$template = str_ends_with( $target, '.json' ) ? new JsonTemplate( $target, $source, $values ) : new Template( $target, $source, $values );
+				array_push( $problems, ...$callback( $template, $target, $current ) );
 			} catch ( RuntimeException $exception ) {
 				$problems[] = $exception->getMessage();
 			}
