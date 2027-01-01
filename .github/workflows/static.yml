@@ -63,6 +63,10 @@ jobs:
         if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
         run: composer exec plugin-kit -- validate
 
+      - name: Check generated files are current
+        if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
+        run: composer exec plugin-kit -- sync --check
+
       - name: Check versions agree
         if: ${{ !cancelled() && steps.kit.outcome == 'success' }}
         env:

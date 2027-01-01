@@ -32,12 +32,20 @@
 	"bin": [
 		"bin/plugin-kit"
 	],
+	"extra": {
+		"plugin-kit": {
+			"templates": {
+				".editorconfig": "templates/editorconfig"
+			}
+		}
+	},
 	"prefer-stable": true,
 	"scripts": {
 		"test": [
 			"phpcs -q",
 			"phpstan analyse --memory-limit=1G --no-progress",
-			"tests/fixtures.sh"
+			"tests/fixtures.sh",
+			"tests/sync.sh"
 		]
 	},
 	"config": {

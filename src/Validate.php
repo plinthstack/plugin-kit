@@ -1,6 +1,6 @@
 <?php
 /**
- * Checks a plugin-kit.json file against the schema.
+ * Checks a plugin-kit.json file against the schema, with the keys other packages add.
  *
  * @package PlinthStack\PluginKit
  */
@@ -8,6 +8,7 @@
 namespace PlinthStack\PluginKit;
 
 use JsonSchema\Validator;
+use RuntimeException;
 
 /**
  * Validates plugin-kit.json files.
@@ -30,7 +31,11 @@ class Validate {
 			return array( "{$path}: " . json_last_error_msg() );
 		}
 
-		$schema    = json_decode( (string) file_get_contents( dirname( __DIR__ ) . '/schema/plugin-kit.schema.json' ) );
+		try {
+			$schema = Extensions::schema();
+		} catch ( RuntimeException $exception ) {
+			return array( $exception->getMessage() );
+		}
 		$validator = new Validator();
 		$validator->validate( $data, $schema );
 

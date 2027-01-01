@@ -1,0 +1,6 @@
+{
+	"required": [ "docs_url" ],
+	"properties": {
+		"docs_url": { "type": "string", "pattern": "^https://" }
+	}
+}

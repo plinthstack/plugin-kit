@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d41391312a455cdb8bd9a09a8361d311",
+    "content-hash": "5cb9002be4fda10ec707cf2e398e6ecb",
     "packages": [
         {
             "name": "automattic/vipwpcs",
@@ -3077,5 +3077,5 @@
     "platform-overrides": {
         "php": "8.1"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

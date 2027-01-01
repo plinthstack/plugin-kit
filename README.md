@@ -23,6 +23,53 @@ Shared tooling and scaffold for PlinthStack WordPress plugins
 
 Add `"$schema": "./vendor/plinthstack/plugin-kit/schema/plugin-kit.schema.json"` to the file for editor hints.
 
+### Generate files
+
+`vendor/bin/plugin-kit sync` writes the files that can't include the kit's config, from the kit's templates and the plugin's `plugin-kit.json`. Run it from the plugin's folder after changing `plugin-kit.json` or updating the kit, and commit the result.
+
+| File | Uses from `plugin-kit.json` |
+|---|---|
+| `.editorconfig` | Nothing |
+
+**A plugin's own lines go in a local section**, which `sync` never changes:
+
+```ini
+# plugin-kit:local rules
+[*.txt]
+indent_size = 8
+# plugin-kit:end rules
+```
+
+- A change anywhere else in the file is overwritten by the next `sync`.
+- `sync` writes nothing at all when it finds a file it didn't generate, or a local section the template no longer has. It names the file and says what to do.
+- `plugin-kit sync --check` writes nothing and exits 1 with one line per problem. The static workflow runs it.
+
+### Extend the kit from another package
+
+A Composer package adds its own templates and `plugin-kit.json` keys through its `composer.json`. They work in every plugin that installs the package:
+
+```json
+"extra": {
+	"plugin-kit": {
+		"schema": "schema.json",
+		"templates": {
+			"docs/links.md": "templates/links.md"
+		}
+	}
+}
+```
+
+| Key | Holds |
+|---|---|
+| `templates` | Each file to write, relative to the plugin, and its template, relative to the package |
+| `schema` | A JSON Schema file. Only its `properties` and `required` are read, and a property can use the kit's `#/definitions/version` |
+
+- `{{ docs_url }}` in a template becomes the value of `docs_url`, which must be one line of text, escaped when the file is `.json`. A placeholder without a value stops `sync`. GitHub's `${{ … }}` stays as it is.
+- A local section is a `plugin-kit:local <name>` line and a `plugin-kit:end <name>` line, each in a comment of the file's format. Names use letters, digits, `_` and `-`. Lines between them in the template are only the first content.
+- Two packages that write the same file or declare the same key stop every command with an error naming both.
+
+`tests/sync/extension/` is a working example.
+
 ### PHPCS
 
 A plugin's `phpcs.xml` includes the shared ruleset, then adds its own values:
@@ -178,7 +225,7 @@ jobs:
 `@v1` exists from the kit's first release; until then, use `@main`. The job runs these in order. A failed check does not stop the later ones, so one run reports them all; a failed `composer install` or `npm ci` skips only the checks that need it:
 
 1. Reads `slug`, `prefix` and `requires_php` from `plugin-kit.json`.
-2. Validates `plugin-kit.json` with `plugin-kit validate`, after `composer install`.
+2. Validates `plugin-kit.json` with `plugin-kit validate`, after `composer install`, then checks the generated files with `plugin-kit sync --check`.
 3. Fails unless the `Version` header in `<slug>.php`, its `define( '<PREFIX>_VERSION', '…' );` and `readme.txt`'s `Stable tag` agree.
 4. `composer run lint`, `composer run analyze`, then `composer audit`.
 5. `npm ci`, `npm run lint:js`, `npm run lint:css`, `npm run test:js` (only with `js-tests: true`), `npm run build`, then `npm audit --audit-level=high`.
@@ -270,6 +317,7 @@ jobs:
 2. `plugin-kit` with no arguments (usage message) and `plugin-kit validate` against `tests/fixtures/`.
 3. PHPCS and PHPStan against the sample plugins in `tests/phpcs/` and `tests/phpstan/`.
 4. A self-test of `tests/phpstan-ids.php` for errors PHPStan reports outside any file.
+5. `plugin-kit sync` in a throwaway plugin that installs the kit and the sample package in `tests/sync/extension/` through Composer. It needs `jq`.
 
 Run `vendor/bin/phpcs` or `vendor/bin/phpstan analyse --memory-limit=1G` to check the kit alone.
 
