@@ -212,6 +212,27 @@ Versions come from api.wordpress.org and php.net when the job runs; a PHP releas
 
 In a plugin that already has a `package-lock.json`, run `npm audit fix` after adding it, or npm keeps the older, vulnerable Playground packages.
 
+### Database workflow
+
+wp-env runs only MariaDB, so this workflow covers MySQL. It runs the plugin's PHPUnit tests on each database, on the latest WordPress and PHP, first on single site and then on multisite:
+
+```yaml
+jobs:
+  database:
+    uses: plinthstack/plugin-kit/.github/workflows/database.yml@v1
+```
+
+| Input | Default | Purpose |
+|---|---|---|
+| `working-directory` | `.` | The plugin's folder in the repository |
+| `databases` | `["mysql:5.5", "mysql:latest", "mariadb:latest"]` | The Docker images to test on; set the whole list to add or drop one |
+| `multisite` | `true` | `false` skips the multisite run |
+
+- It runs `vendor/bin/phpunit` outside wp-env, with the plugin copied to `wp-content/plugins/<slug>`. The test bootstrap must find WordPress's test library through `WP_TESTS_DIR`.
+- It doesn't read `.wp-env.json`, so tests that need another plugin or a constant set there fail.
+- `TEST_DATABASE` holds the image name, for a test that depends on the database.
+- A branch rule requires the `database / Result` check, since the other names change with `databases`.
+
 ## Development
 
 ### Tests
@@ -237,7 +258,7 @@ Run `vendor/bin/phpcs` or `vendor/bin/phpstan analyse --memory-limit=1G` to chec
 
 Suites 5 to 7 need the Go `yq` (mikefarah/yq) v4, not the Python one. All seven suites run even when one fails.
 
-`tests/gate.sh` runs every CI check except the WordPress test matrix, with the commands read from the workflow files. The sample plugin runs in a clean copy, as in CI. The script needs Composer, Docker, `gh` and `yq`, and switches to a supported Node version when nvm has one. PHP checks use the local PHP version, and it prints a note when that differs from CI's.
+`tests/gate.sh` runs every CI check except the WordPress and database test matrices, with the commands read from the workflow files. The sample plugin runs in a clean copy, as in CI. The script needs Composer, Docker, `gh` and `yq`, and switches to a supported Node version when nvm has one. PHP checks use the local PHP version, and it prints a note when that differs from CI's.
 
 ### CI
 
@@ -249,6 +270,7 @@ CI runs on every pull request and each push to `main`. `weekly.yml` also runs it
 | `npm` | `composer install` (for the pre-commit test's PHPCS), `npm ci`, `npm test`, then the npm tarball holds exactly the paths in the job's expected list |
 | `static` | `static.yml` on the sample plugin in `tests/plugin`, with `js-tests` on |
 | `tests` | `tests.yml` on the sample plugin, with the default rows |
+| `database` | `database.yml` on the sample plugin, with the default databases |
 | `actionlint` | `.github/workflows/`; run it locally with `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12` |
 | `zizmor` | Security of `.github/`, including pinned actions with known vulnerabilities; run it locally with `GH_TOKEN="$(gh auth token)" docker run --rm -v "$PWD":/repo -w /repo -e GH_TOKEN ghcr.io/zizmorcore/zizmor:1.34.0 --strict-collection .github`. Suppress a finding with `# zizmor: ignore[<audit>] <reason>` on its line |
 
