@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Runs static.yml's plugin-kit.json and version steps on copies of tests/plugin with one file changed, and checks which pass.
+# Also checks that no failing check can hide a later one.
 set -u
 # shellcheck source=tests/lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -72,5 +73,14 @@ fails plugin-kit.json '/"prefix"/d'
 report "static fails on plugin-kit.json without a prefix" $?
 fails plugin-kit.json '/"requires_php"/d'
 report "static fails on plugin-kit.json without requires_php" $?
+
+# Prints each check whose condition does not hold both the cancelled guard and its own install step.
+unguarded() {
+	yq '.jobs.static.steps[] | select(.run and .id != "kit") | [.name // .run, (.run | test("^composer ") | tostring), (.run | test("^npm (run|audit)") | tostring), .if // ""] | @tsv' .github/workflows/static.yml |
+		awk -F '\t' '{ want = $2 == "true" ? "steps.composer.outcome" : $3 == "true" ? "steps.npm.outcome" : "steps." }
+			!index( $4, "!cancelled()" ) || !index( $4, want ) { print $1 } END { if ( NR < 10 ) print "too few steps read" }'
+}
+[ -z "$(unguarded)" ]
+report "static runs every check after one fails" $?
 
 finish

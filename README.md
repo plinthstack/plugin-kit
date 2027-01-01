@@ -155,7 +155,7 @@ jobs:
       js-tests: true
 ```
 
-`@v1` exists from the kit's first release; until then, use `@main`. The job runs, in order:
+`@v1` exists from the kit's first release; until then, use `@main`. The job runs these in order. A failed check does not stop the later ones, so one run reports them all; a failed `composer install` or `npm ci` skips only the checks that need it:
 
 1. Reads `slug`, `prefix` and `requires_php` from `plugin-kit.json`.
 2. Validates `plugin-kit.json` with `plugin-kit validate`, after `composer install`.
@@ -231,12 +231,14 @@ Run `vendor/bin/phpcs` or `vendor/bin/phpstan analyse --memory-limit=1G` to chec
 2. ESLint on the samples in `tests/eslint/`, with the kit's config and a plugin override, compared with each expected list of rule IDs, then on a plugin-shaped folder to check it skips `build/` and `vendor/`.
 3. Stylelint on the samples in `tests/stylelint/` the same way, then on Prettier-formatted stylesheets to check its fixes leave Prettier nothing to change.
 4. Lint-staged in a throwaway git repo, staging the PHPCS, ESLint, stylelint and Prettier samples to check which commits it blocks. It needs `composer install` first.
-5. The static workflow's `plugin-kit.json` and version steps, on copies of `tests/plugin` with versions changed or lines removed.
+5. The static workflow's `plugin-kit.json` and version steps, on copies of `tests/plugin` with versions changed or lines removed, then that every check is set to run after one fails.
 6. The tests workflow's matrix step, with fixed versions and each input.
 
 Suites 5 and 6 need the Go `yq` (mikefarah/yq) v4, not the Python one. All six suites run even when one fails.
 
 ### CI
+
+CI runs on every pull request and each push to `main`. `weekly.yml` also runs it on `main` every Monday at 04:00 UTC, so a new advisory shows up without a push. GitHub turns a scheduled workflow off after 60 days without repository activity; `gh workflow enable weekly.yml` turns it back on.
 
 | Job | Checks |
 |---|---|
@@ -252,6 +254,6 @@ A new shared config goes in `package.json` `files` and `exports`, and, with ever
 
 ### Dependencies
 
-- Dependabot checks the Composer, npm and GitHub Actions dependencies weekly and opens a PR per update.
+- Dependabot checks the Composer, npm and GitHub Actions dependencies weekly, for releases at least 7 days old. Each ecosystem gets one PR for its minor and patch updates, and one PR per major update. Security updates skip the wait.
 - The actionlint image is bumped by hand, since Dependabot skips `docker://` references.
 - Dependabot skips major versions of ESLint, stylelint and stylelint-scss (see ESLint and Stylelint above) and of PHPUnit, which the WordPress test library needs at 9.
