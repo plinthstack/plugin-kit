@@ -41,6 +41,7 @@ Add `"$schema": "./vendor/plinthstack/plugin-kit/schema/plugin-kit.schema.json"`
 | `.php-version` | `requires_php` |
 | `.wp-env.json` | `requires_wp` as `core`, `requires_php` as `phpVersion` |
 | `composer.json` | `requires_php` as `require.php` and `config.platform.php`. Run `composer update` after it changes |
+| `uninstall.php` | `prefix`, `namespace`. Its local section starts with an example that deletes one option on every site; replace it with the plugin's own cleanup. WordPress runs this file instead of a `register_uninstall_hook()` callback, so move that cleanup here too |
 | `phpunit.xml.dist` | Nothing. It runs the `*Test.php` files anywhere in `tests/` |
 
 **In files the plugin writes itself, `sync` sets only these values.** It keeps the line's spacing and everything else. It finds plugin headers as WordPress does, and sets every `<config>` line with the name, since PHPCS uses the last one. When a line is missing, `sync` stops and prints the line to add.
@@ -65,6 +66,18 @@ indent_size = 8
 - `plugin-kit sync --check` writes nothing and exits 1 with one line per problem. The static workflow runs it.
 
 **JSON files have no comments, so they have no local section.** `sync` sets only the keys in the table above and leaves every other key to the plugin, in a file the plugin wrote itself too. For settings on one computer, such as another WordPress version, use `.wp-env.override.json`.
+
+### Build the release zip
+
+`vendor/bin/plugin-kit zip` writes `dist/<slug>.zip`. Run it from the plugin's folder after `composer install` and `npm run build`. The zip holds:
+
+1. The committed files, without those `.gitattributes` marks `export-ignore`. It lists changes that aren't committed, since they are left out.
+2. `build/`.
+3. `vendor/` with the runtime Composer packages and an optimized autoloader, when `composer.json` has either. The plugin's own `vendor/` doesn't change.
+
+- It needs git, Composer and PHP's zip extension.
+- It stops, and writes no zip, when `build/` is empty, `composer.lock` has changes that aren't committed, or the plugin holds a submodule or a link to a folder.
+- The plugin's Composer scripts don't run, and a runtime package can't come from a relative `path` repository.
 
 ### Extend the kit from another package
 
@@ -344,6 +357,7 @@ jobs:
 3. PHPCS and PHPStan against the sample plugins in `tests/phpcs/` and `tests/phpstan/`.
 4. A self-test of `tests/phpstan-ids.php` for errors PHPStan reports outside any file.
 5. `plugin-kit sync` in a throwaway plugin that installs the kit and the sample package in `tests/sync/extension/` through Composer. It needs `jq`.
+6. `plugin-kit zip` in a throwaway plugin with a runtime package, compared with the list of files it should pack. It needs `jq` and `unzip`.
 
 Run `vendor/bin/phpcs` or `vendor/bin/phpstan analyse --memory-limit=1G` to check the kit alone.
 

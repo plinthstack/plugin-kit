@@ -48,7 +48,7 @@ expect 1 '(root): The property colour is not defined and the definition does not
 report "sync: a key no package declares is invalid" $?
 edit plugin-kit.json 'del(.colour)'
 
-files=(.editorconfig .gitattributes .gitignore .nvmrc .php-version .wp-env.json docs/links.md phpunit.xml.dist)
+files=(.editorconfig .gitattributes .gitignore .nvmrc .php-version .wp-env.json docs/links.md phpunit.xml.dist uninstall.php)
 expect 1 "$(printf '%s: missing; run plugin-kit sync\n' "${files[@]}")" sync --check
 report "sync --check reports missing files" $?
 expect 0 "$(printf 'Wrote %s\n' "${files[@]}")" sync
@@ -189,7 +189,7 @@ touch inc/a.php src/index.js tests/ATest.php .github/ci.yml .wordpress-org/icon.
 git init -q . && git add .
 [ -z "$(git ls-files vendor build debug.log .phpunit.result.cache .wp-env.test.override.json)" ]
 report "sync: .gitignore leaves out builds, caches, logs and overrides" $?
-[ "$(packed)" = 'composer.json docs/links.md inc/a.php plinthstack-demo.php readme.txt ' ]
+[ "$(packed)" = 'composer.json docs/links.md inc/a.php plinthstack-demo.php readme.txt uninstall.php ' ]
 report "sync: .gitignore and .gitattributes leave only the plugin's files in an archive" $?
 sed -i.bak 's#^\# plugin-kit:local rules$#&\
 /src/ -export-ignore#' .gitattributes && rm .gitattributes.bak && git add .gitattributes

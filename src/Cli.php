@@ -7,6 +7,8 @@
 
 namespace PlinthStack\PluginKit;
 
+use RuntimeException;
+
 /**
  * Dispatches plugin-kit commands.
  */
@@ -34,7 +36,15 @@ class Cli {
 			return self::report( $result['problems'], $done ? $done : array( 'Generated files are current' ) );
 		}
 
-		fwrite( STDERR, "Usage: plugin-kit validate [path]\n       plugin-kit sync [--check]\n" );
+		if ( 'zip' === $command && ! $rest ) {
+			try {
+				return self::report( array(), Zip::build( '.' ) );
+			} catch ( RuntimeException $exception ) {
+				return self::report( array( $exception->getMessage() ), array() );
+			}
+		}
+
+		fwrite( STDERR, "Usage: plugin-kit validate [path]\n       plugin-kit sync [--check]\n       plugin-kit zip\n" );
 		return 2;
 	}
 
