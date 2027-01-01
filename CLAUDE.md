@@ -1,11 +1,12 @@
 # plugin-kit
 
-Shared tooling and scaffold for PlinthStack WordPress plugins, shipped as a Composer package and an npm package from this repo. The design and the options ruled out are in [#1](https://github.com/plinthstack/plugin-kit/issues/1), whose sub-issue order is the priority order. How a plugin uses each part is in [README.md](README.md).
+Shared tooling and scaffold for PlinthStack WordPress plugins, shipped as a Composer package and an npm package from this repo. The design and the options ruled out are in [#1](https://github.com/plinthstack/plugin-kit/issues/1), whose sub-issue order is the priority order. How a plugin uses each part is in [docs/](docs/README.md), one page per task.
 
 ## File map
 
 | Path | Holds |
 |---|---|
+| `docs/` | The docs: an index, one page per task, and `development.md` for the kit itself |
 | `bin/plugin-kit`, `src/` | The PHP command and its classes |
 | `schema/` | The JSON Schema for a plugin's `plugin-kit.json` |
 | `templates/` | Templates for the files `plugin-kit sync` generates, listed in `composer.json` under `extra.plugin-kit` |
@@ -50,7 +51,7 @@ These aren't in any file, so update this table in the same session as a change.
 |---|---|
 | Merging | Squash only; the PR title is the commit, with no body; the branch is deleted |
 | "Protect main" ruleset | Signed commits, one approval, resolved threads, no force push or deletion; admins can bypass it on a pull request |
-| Required checks | `php`, `npm`, `static / Lint, analyse and build`, `tests / Result`, `database / Result`, `actionlint`, `zizmor` |
+| Required checks | `php`, `npm`, `static / Lint, analyse and build`, `tests / Result`, `database / Result`, `plugin-check / Plugin Check`, `actionlint`, `zizmor` |
 | Actions token | Read-only |
 | Security | Dependabot alerts and updates, secret scanning, push protection and private vulnerability reporting are on |
 | Wiki | Off |
