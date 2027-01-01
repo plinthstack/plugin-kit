@@ -11,9 +11,14 @@ Shared tooling and scaffold for PlinthStack WordPress plugins
   	"allow-plugins": {
   		"dealerdirect/phpcodesniffer-composer-installer": true,
   		"phpstan/extension-installer": true
+  	},
+  	"platform": {
+  		"php": "8.1"
   	}
   }
   ```
+
+  `platform.php` is the plugin's `requires_php`. Without it, Composer on a newer PHP installs packages that the tests can't load on the minimum version.
 
 ## Usage
 
@@ -34,6 +39,8 @@ Add `"$schema": "./vendor/plinthstack/plugin-kit/schema/plugin-kit.schema.json"`
 | `.gitignore` | Nothing |
 | `.nvmrc` | Nothing. It holds the Node version the kit supports |
 | `.php-version` | `requires_php` |
+| `.wp-env.json` | `requires_wp` as `core`, `requires_php` as `phpVersion` |
+| `phpunit.xml.dist` | Nothing. It runs the `*Test.php` files anywhere in `tests/` |
 
 **A plugin's own lines go in a local section**, which `sync` never changes. `.nvmrc` and `.php-version` hold one value, so they have none and `sync` always sets them:
 
@@ -44,9 +51,11 @@ indent_size = 8
 # plugin-kit:end rules
 ```
 
-- A change anywhere else in the file is overwritten by the next `sync`.
+- A change outside the section is overwritten by the next `sync`.
 - `sync` writes nothing at all when it finds a file it didn't generate where a local section belongs, or a local section the template no longer has. It names the file and says what to do.
 - `plugin-kit sync --check` writes nothing and exits 1 with one line per problem. The static workflow runs it.
+
+**JSON files have no comments, so they have no local section.** `sync` sets only the keys in the table above and leaves every other key to the plugin, in a file the plugin wrote itself too. For settings on one computer, such as another WordPress version, use `.wp-env.override.json`.
 
 ### Extend the kit from another package
 
@@ -68,8 +77,9 @@ A Composer package adds its own templates and `plugin-kit.json` keys through its
 | `templates` | Each file to write, relative to the plugin, and its template, relative to the package |
 | `schema` | A JSON Schema file. Only its `properties` and `required` are read, and a property can use the kit's `#/definitions/version` |
 
-- `{{ docs_url }}` in a template becomes the value of `docs_url`, which must be one line of text, escaped when the file is `.json`. A placeholder without a value stops `sync`. GitHub's `${{ … }}` stays as it is.
+- `{{ docs_url }}` in a template becomes the value of `docs_url`, which must be one line of text. A placeholder without a value stops `sync`. GitHub's `${{ … }}` stays as it is.
 - A local section is a `plugin-kit:local <name>` line and a `plugin-kit:end <name>` line, each in a comment of the file's format. Names use letters, digits, `_` and `-`. Lines between them in the template are only the first content.
+- In a `.json` file, `sync` sets each top-level key whose name or value in the template has a placeholder. The other keys are only the first content.
 - Two packages that write the same file or declare the same key stop every command with an error naming both.
 
 `tests/sync/extension/` is a working example.

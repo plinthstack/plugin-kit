@@ -14,7 +14,7 @@ use RuntimeException;
  *
  * A local section is the lines between `plugin-kit:local <name>` and `plugin-kit:end <name>`, in the file's own comment style.
  */
-class Template {
+class Template implements GeneratedFile {
 
 	/**
 	 * The template's lines, each with the plugin-kit.json keys it uses. Local sections hold only their default lines.
@@ -33,32 +33,7 @@ class Template {
 	 */
 	public function __construct( private string $target, string $source, array $values ) {
 		foreach ( self::parse( $source, (string) file_get_contents( $source ) ) as $line ) {
-			$keys = array();
-			// The first half matches GitHub's ${{ }} expressions, whose strings can hold braces, to leave them alone.
-			$text = preg_replace_callback(
-				'/\$\{\{(?:\'[^\']*\'|[^\'])*?\}\}|\{\{(.*?)\}\}/',
-				function ( array $found ) use ( $values, &$keys ): string {
-					if ( ! isset( $found[1] ) ) {
-						return $found[0];
-					}
-					$key   = trim( $found[1] );
-					$value = $values[ $key ] ?? null;
-					if ( ! is_string( $value ) || preg_match( '/[\r\n]/', $value ) ) {
-						throw new RuntimeException( "{$this->target}: needs \"{$key}\" in plugin-kit.json, as one line of text" );
-					}
-					$keys[] = $key;
-					return str_ends_with( $this->target, '.json' )
-						? substr( (string) json_encode( $value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ), 1, -1 )
-						: $value;
-				},
-				$line['text']
-			);
-
-			$this->lines[] = array(
-				'text'    => (string) $text,
-				'keys'    => $keys,
-				'section' => $line['section'],
-			);
+			$this->lines[] = Placeholders::fill( $target, $line['text'], $values ) + array( 'section' => $line['section'] );
 		}
 	}
 

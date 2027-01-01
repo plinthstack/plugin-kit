@@ -39,7 +39,9 @@
 				".gitattributes": "templates/gitattributes",
 				".gitignore": "templates/gitignore",
 				".nvmrc": "templates/nvmrc",
-				".php-version": "templates/php-version"
+				".php-version": "templates/php-version",
+				".wp-env.json": "templates/wp-env.json",
+				"phpunit.xml.dist": "templates/phpunit.xml"
 			}
 		}
 	},

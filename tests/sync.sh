@@ -47,7 +47,7 @@ expect 1 '(root): The property colour is not defined and the definition does not
 report "sync: a key no package declares is invalid" $?
 edit plugin-kit.json 'del(.colour)'
 
-files=(.editorconfig .gitattributes .gitignore .nvmrc .php-version docs/links.md)
+files=(.editorconfig .gitattributes .gitignore .nvmrc .php-version .wp-env.json docs/links.md phpunit.xml.dist)
 expect 1 "$(printf '%s: missing; run plugin-kit sync\n' "${files[@]}")" sync --check
 report "sync --check reports missing files" $?
 expect 0 "$(printf 'Wrote %s\n' "${files[@]}")" sync
@@ -67,9 +67,43 @@ expect 0 'Generated files are current' sync && expect 0 'Generated files are cur
 report "sync changes nothing the second time" $?
 
 [ "$(cat .php-version)" = 8.1 ] && edit plugin-kit.json '.requires_php = "8.3"' &&
-	expect 1 '.php-version: requires_php in plugin-kit.json gives "8.3", which is not in the file; run plugin-kit sync' sync --check &&
-	expect 0 'Wrote .php-version' sync && [ "$(cat .php-version)" = 8.3 ]
-report "sync: .php-version follows requires_php" $?
+	expect 1 $'.php-version: requires_php in plugin-kit.json gives "8.3", which is not in the file; run plugin-kit sync\n.wp-env.json: requires_php in plugin-kit.json gives "phpVersion": "8.3", which is not in the file; run plugin-kit sync' sync --check &&
+	expect 0 $'Wrote .php-version\nWrote .wp-env.json' sync && [ "$(cat .php-version)" = 8.3 ]
+report "sync: .php-version and .wp-env.json follow requires_php" $?
+
+diff - .wp-env.json <<'JSON'
+{
+	"core": "WordPress/WordPress#6.7",
+	"phpVersion": "8.3",
+	"plugins": [
+		"."
+	]
+}
+JSON
+report "sync: a new JSON file holds the whole template" $?
+echo '{ "config": {}, "port": 8890, "core": null, "plugins": [ ".", "https://example.test/a.zip" ] }' >.wp-env.json
+expect 0 'Wrote .wp-env.json' sync && diff - .wp-env.json <<'JSON'
+{
+	"config": {},
+	"port": 8890,
+	"core": "WordPress/WordPress#6.7",
+	"plugins": [
+		".",
+		"https://example.test/a.zip"
+	],
+	"phpVersion": "8.3"
+}
+JSON
+report "sync sets its own keys in a plugin's JSON file and keeps the others" $?
+echo '{ "phpVersion": "8.3", "core": "WordPress/WordPress#6.7" }' >.wp-env.json && cp .wp-env.json kept
+expect 0 'Generated files are current' sync && expect 0 'Generated files are current' sync --check && cmp .wp-env.json kept && rm kept
+report "sync keeps the formatting of a current JSON file" $?
+echo '{ broken' >.wp-env.json
+expect 1 '.wp-env.json: not a JSON object, so sync leaves it alone. Fix it or delete it' sync && [ "$(cat .wp-env.json)" = '{ broken' ]
+report "sync leaves a broken JSON file alone" $?
+rm .wp-env.json && expect 0 'Wrote .wp-env.json' sync
+php -r '$xml = new DOMDocument(); exit( $xml->load( "phpunit.xml.dist" ) && $xml->schemaValidate( "vendor/phpunit/phpunit/phpunit.xsd" ) ? 0 : 1 );'
+report "sync: phpunit.xml.dist matches PHPUnit's schema" $?
 
 # Packs a plugin-shaped repository with the generated .gitattributes, and lists the files in the archive.
 packed() {
@@ -130,8 +164,13 @@ cp mine .editorconfig
 echo '{ "namespace": "{{namespace}}", "docs": "{{ docs_url }}" }' >"$extension/meta.json"
 edit "$extension/composer.json" '.extra["plugin-kit"].templates["meta.json"] = "meta.json"'
 vendor/bin/plugin-kit sync >/dev/null && [ "$(jq -r '.namespace + " " + .docs' meta.json)" = 'PlinthStack\Demo https://example.test/third' ]
-report "sync escapes values in a JSON file" $?
-echo '{ "typo": "{{ Docs-url2 }}" }' >"$extension/meta.json"
+report "sync fills a JSON file with a value that needs escaping" $?
+echo '{ "mappings": { "plugins/{{ slug }}": "." }, "{{ prefix }}_debug": null, "mine": 1 }' >"$extension/meta.json"
+echo '{ "mine": 2 }' >meta.json
+expect 0 'Wrote meta.json' sync && [ "$(jq -c . meta.json)" = '{"mine":2,"mappings":{"plugins/plinthstack-demo":"."},"plinthstack_demo_debug":null}' ] &&
+	expect 0 'Generated files are current' sync --check
+report "sync fills key names in a JSON file, and sets those keys" $?
+echo '{ "typo": { "{{ Docs-url2 }}": 1 } }' >"$extension/meta.json"
 expect 1 'meta.json: needs "Docs-url2" in plugin-kit.json, as one line of text' sync
 report "sync stops on a placeholder plugin-kit.json has no value for" $?
 edit "$extension/composer.json" 'del(.extra["plugin-kit"].templates["meta.json"])'
