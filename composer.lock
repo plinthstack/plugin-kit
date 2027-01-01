@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5cb9002be4fda10ec707cf2e398e6ecb",
+    "content-hash": "839910cc2f7818576f274b99a69133b5",
     "packages": [
         {
             "name": "automattic/vipwpcs",

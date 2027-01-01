@@ -47,9 +47,10 @@ expect 1 '(root): The property colour is not defined and the definition does not
 report "sync: a key no package declares is invalid" $?
 edit plugin-kit.json 'del(.colour)'
 
-expect 1 $'.editorconfig: missing; run plugin-kit sync\ndocs/links.md: missing; run plugin-kit sync' sync --check
+files=(.editorconfig .gitattributes .gitignore .nvmrc .php-version docs/links.md)
+expect 1 "$(printf '%s: missing; run plugin-kit sync\n' "${files[@]}")" sync --check
 report "sync --check reports missing files" $?
-expect 0 $'Wrote .editorconfig\nWrote docs/links.md' sync
+expect 0 "$(printf 'Wrote %s\n' "${files[@]}")" sync
 report "sync writes the kit's and the extension's files" $?
 diff "$root/templates/editorconfig" .editorconfig && diff - docs/links.md <<'LINKS'
 # PlinthStack Demo
@@ -64,6 +65,27 @@ LINKS
 report "sync fills keys and leaves GitHub expressions alone" $?
 expect 0 'Generated files are current' sync && expect 0 'Generated files are current' sync --check
 report "sync changes nothing the second time" $?
+
+[ "$(cat .php-version)" = 8.1 ] && edit plugin-kit.json '.requires_php = "8.3"' &&
+	expect 1 '.php-version: requires_php in plugin-kit.json gives "8.3", which is not in the file; run plugin-kit sync' sync --check &&
+	expect 0 'Wrote .php-version' sync && [ "$(cat .php-version)" = 8.3 ]
+report "sync: .php-version follows requires_php" $?
+
+# Packs a plugin-shaped repository with the generated .gitattributes, and lists the files in the archive.
+packed() {
+	git archive "$(git write-tree)" | tar -tf - | grep -v '/$' | LC_ALL=C sort | tr '\n' ' '
+}
+mkdir -p inc src tests .github .wordpress-org build
+touch inc/a.php src/index.js tests/ATest.php .github/ci.yml .wordpress-org/icon.svg build/index.js demo.php readme.txt .wp-env.json .wp-env.test.json eslint.config.js package.json .phpunit.result.cache debug.log .wp-env.test.override.json
+git init -q . && git add .
+[ -z "$(git ls-files vendor build debug.log .phpunit.result.cache .wp-env.test.override.json)" ]
+report "sync: .gitignore leaves out builds, caches, logs and overrides" $?
+[ "$(packed)" = 'composer.json demo.php docs/links.md inc/a.php readme.txt ' ]
+report "sync: .gitignore and .gitattributes leave only the plugin's files in an archive" $?
+sed -i.bak 's#^\# plugin-kit:local rules$#&\
+/src/ -export-ignore#' .gitattributes && rm .gitattributes.bak && git add .gitattributes
+packed | grep -q 'src/index.js' && expect 0 'Generated files are current' sync --check
+report "sync: a local rule puts a path back in the archive" $?
 
 sed -i.bak 's/^- Add more links here\.$/- Mine/; /^# plugin-kit:local rules$/a\
 [*.txt]\
