@@ -68,6 +68,12 @@ jobs:
     with:
       working-directory: tests/plugin
 
+  database:
+    name: database
+    uses: ./.github/workflows/database.yml # zizmor: ignore[self-repository] actionlint rejects $/
+    with:
+      working-directory: tests/plugin
+
   actionlint:
     name: actionlint
     runs-on: ubuntu-latest

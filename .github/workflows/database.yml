@@ -1,0 +1,145 @@
+name: Database versions
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: The plugin's folder in the repository.
+        type: string
+        default: .
+      databases:
+        description: JSON array of Docker images to test on, each mysql or mariadb with a tag.
+        type: string
+        default: '["mysql:5.5", "mysql:latest", "mariadb:latest"]'
+      multisite:
+        description: Also run the tests on multisite.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        database: ${{ fromJSON(inputs.databases) }}
+
+    # wp-env runs only MariaDB, so the database is a service container and WordPress runs on the runner.
+    services:
+      database:
+        image: ${{ matrix.database }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress_test
+        ports:
+          - 3306:3306
+        # Over TCP, since the image's setup server answers only on the socket. Newer MariaDB images have no mysqladmin.
+        options: >-
+          --health-cmd "mysqladmin ping -h127.0.0.1 -uroot -proot || mariadb-admin ping -h127.0.0.1 -uroot -proot"
+          --health-interval 5s
+          --health-retries 24
+
+    env:
+      WP_TESTS_DIR: ${{ github.workspace }}/../wordpress-tests
+      TEST_DATABASE: ${{ matrix.database }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read plugin-kit.json
+        id: kit
+        run: |
+          jq -r 'if .slug and .requires_php then "slug=\(.slug)", "php=\(.requires_php)"
+            else error("plugin-kit.json needs slug and requires_php") end' plugin-kit.json >>"$GITHUB_OUTPUT"
+
+      # Composer installs with the floor PHP, as in tests.yml; the tests run on the latest.
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ steps.kit.outputs.php }}
+          coverage: none
+
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+        with:
+          working-directory: ${{ inputs.working-directory }}
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: latest
+          extensions: mysqli
+          coverage: none
+
+      - name: Install WordPress and its test library
+        run: |
+          version=$(curl -fsS --retry 3 --retry-all-errors https://api.wordpress.org/core/version-check/1.7/ | jq -r '.offers[0].current')
+          # The mirror tags a first release as 7.2.0, where the API says 7.2.
+          [[ "$version" =~ ^[0-9]+\.[0-9]+$ ]] && tag=$version.0 || tag=$version
+          mkdir -p "$WP_TESTS_DIR"
+          git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" --filter=blob:none --sparse https://github.com/WordPress/wordpress-develop.git "$WP_TESTS_DIR/develop"
+          git -C "$WP_TESTS_DIR/develop" sparse-checkout set tests/phpunit/includes tests/phpunit/data
+          mv "$WP_TESTS_DIR"/develop/tests/phpunit/{includes,data} "$WP_TESTS_DIR/"
+          curl -fsS --retry 3 --retry-all-errors "https://wordpress.org/wordpress-$version.tar.gz" | tar -xz -C "$WP_TESTS_DIR"
+          cat >"$WP_TESTS_DIR/wp-tests-config.php" <<'PHP'
+          <?php
+          define( 'ABSPATH', __DIR__ . '/wordpress/' );
+          define( 'DB_NAME', 'wordpress_test' );
+          define( 'DB_USER', 'root' );
+          define( 'DB_PASSWORD', 'root' );
+          define( 'DB_HOST', '127.0.0.1' );
+          define( 'DB_CHARSET', 'utf8mb4' );
+          define( 'DB_COLLATE', '' );
+          define( 'WP_TESTS_DOMAIN', 'example.org' );
+          define( 'WP_TESTS_EMAIL', 'admin@example.org' );
+          define( 'WP_TESTS_TITLE', 'Test Blog' );
+          define( 'WP_PHP_BINARY', 'php' );
+          define( 'WP_DEBUG', true );
+          $table_prefix = 'wptests_';
+          PHP
+
+      # A plugin outside the plugins folder gets wrong results from plugin_basename() and plugins_url().
+      - name: Copy the plugin into WordPress
+        id: plugin
+        env:
+          SLUG: ${{ steps.kit.outputs.slug }}
+        run: |
+          cp -R . "$WP_TESTS_DIR/wordpress/wp-content/plugins/$SLUG"
+          echo "path=$WP_TESTS_DIR/wordpress/wp-content/plugins/$SLUG" >>"$GITHUB_OUTPUT"
+
+      - name: Run PHP unit tests
+        working-directory: ${{ steps.plugin.outputs.path }}
+        run: vendor/bin/phpunit
+
+      - name: Run PHP unit tests on multisite
+        if: ${{ !cancelled() && inputs.multisite && steps.plugin.outcome == 'success' }}
+        working-directory: ${{ steps.plugin.outputs.path }}
+        env:
+          WP_MULTISITE: 1
+        run: vendor/bin/phpunit
+
+  # Job names change with the databases input, so a branch rule requires this one instead.
+  result:
+    name: Result
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check every database passed
+        env:
+          RESULT: ${{ needs.test.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::A database row ended with '$RESULT'"
+            exit 1
+          fi
