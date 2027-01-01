@@ -1,0 +1,14 @@
+{
+	"name": "plinthstack/demo-extension",
+	"description": "Sample package that extends the kit.",
+	"license": "GPL-2.0-or-later",
+	"version": "1.0.0",
+	"extra": {
+		"plugin-kit": {
+			"schema": "schema.json",
+			"templates": {
+				"docs/links.md": "links.md"
+			}
+		}
+	}
+}

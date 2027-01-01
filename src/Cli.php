@@ -19,21 +19,34 @@ class Cli {
 	 * @return int Exit code: 0 valid, 1 invalid, 2 usage error.
 	 */
 	public static function run( array $argv ): int {
-		if ( 'validate' !== ( $argv[1] ?? '' ) ) {
-			fwrite( STDERR, "Usage: plugin-kit validate [path]\n" );
-			return 2;
+		$command = $argv[1] ?? '';
+		$rest    = array_slice( $argv, 2 );
+		if ( 'validate' === $command && count( $rest ) <= 1 ) {
+			$path = $rest[0] ?? 'plugin-kit.json';
+			return self::report( Validate::errors( $path ), array( "{$path} is valid" ) );
+		}
+		if ( 'sync' === $command && array( '--check' ) === $rest ) {
+			return self::report( Sync::check( '.' ), array( 'Generated files are current' ) );
+		}
+		if ( 'sync' === $command && ! $rest ) {
+			$result = Sync::write( '.' );
+			$done   = array_map( fn( $file ) => "Wrote {$file}", $result['written'] );
+			return self::report( $result['problems'], $done ? $done : array( 'Generated files are current' ) );
 		}
 
-		$path   = $argv[2] ?? 'plugin-kit.json';
-		$errors = Validate::errors( $path );
+		fwrite( STDERR, "Usage: plugin-kit validate [path]\n       plugin-kit sync [--check]\n" );
+		return 2;
+	}
 
-		foreach ( $errors as $error ) {
-			fwrite( STDERR, $error . "\n" );
-		}
-		if ( $errors ) {
-			return 1;
-		}
-		fwrite( STDOUT, "{$path} is valid\n" );
-		return 0;
+	/**
+	 * Prints the problems, or the success messages when there are none.
+	 *
+	 * @param string[] $problems Problems.
+	 * @param string[] $done     Success messages.
+	 * @return int Exit code.
+	 */
+	private static function report( array $problems, array $done ): int {
+		fwrite( $problems ? STDERR : STDOUT, implode( "\n", $problems ? $problems : $done ) . "\n" );
+		return $problems ? 1 : 0;
 	}
 }

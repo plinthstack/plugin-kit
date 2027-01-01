@@ -30,4 +30,19 @@
 	<rule ref="WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown">
 		<severity>0</severity>
 	</rule>
+	<!-- It writes a plugin's generated files on the developer's computer. -->
+	<rule ref="WordPressVIPMinimum.Functions.RestrictedFunctions.directory_mkdir">
+		<severity>0</severity>
+	</rule>
+	<rule ref="WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_put_contents">
+		<severity>0</severity>
+	</rule>
+	<!-- wp_json_encode() exists only inside WordPress. -->
+	<rule ref="WordPress.WP.AlternativeFunctions.json_encode_json_encode">
+		<severity>0</severity>
+	</rule>
+	<!-- Its exception messages go to a terminal, never into HTML. -->
+	<rule ref="WordPress.Security.EscapeOutput.ExceptionNotEscaped">
+		<severity>0</severity>
+	</rule>
 </ruleset>
