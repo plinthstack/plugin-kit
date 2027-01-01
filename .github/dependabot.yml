@@ -25,7 +25,7 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
     ignore:
-      # Majors wait for the WordPress configs to accept them; see README "ESLint" and "Stylelint".
+      # Majors wait for the WordPress configs to accept them; see docs/js-and-css.md.
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
       - dependency-name: stylelint
