@@ -3,7 +3,7 @@ Shared tooling and scaffold for PlinthStack WordPress plugins
 
 ## Requirements
 
-- PHP 8.1 or later, and Node 22.22.2+ or 24.15+ for the npm package.
+- PHP 8.1 or later, and Node 22.22.2+, 24.15+ or 26+ for the npm package.
 - The kit brings PHPCS, PHPStan, PHPUnit 9 with the Yoast polyfills, and their extensions, so a plugin requires none of them itself (PHPCompatibility 10 is an opt-in; see PHPCS below). Its `composer.json` needs this `config`:
 
   ```json
@@ -107,7 +107,7 @@ export default [ ...kit, { rules: { 'no-console': 'off' } } ];
 
 ### Stylelint
 
-The npm package brings stylelint 17 and WordPress's stylelint config, with its SCSS rules for `.scss` files. A plugin's `.stylelintrc.json` extends it, then adds its own rules:
+The npm package brings stylelint 18 and WordPress's stylelint config, with its SCSS rules for `.scss` files. A plugin's `.stylelintrc.json` extends it, then adds its own rules:
 
 ```json
 {
@@ -119,7 +119,7 @@ The npm package brings stylelint 17 and WordPress's stylelint config, with its S
 - `stylelint --fix` output passes the kit's Prettier check, so the two never undo each other.
 - It skips `build/` and `vendor/` folders at any depth, so a plugin inside a folder named `build` or `vendor` is skipped entirely.
 - A plugin that sets its own `ignoreFiles` replaces the kit's, so it lists `/**/build/**` and `/**/vendor/**` again, with the leading slash.
-- Stylelint stays on 17, the version `@wordpress/stylelint-config` requires.
+- Stylelint stays on 18, the version `@wordpress/stylelint-config` requires.
 
 ### Pre-commit checks
 

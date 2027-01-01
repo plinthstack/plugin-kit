@@ -18,7 +18,7 @@
 		"./stylelint": "./stylelint.config.js"
 	},
 	"engines": {
-		"node": "^22.22.2 || >=24.15.0"
+		"node": "^22.22.2 || ^24.15.0 || >=26.0.0"
 	},
 	"homepage": "https://github.com/plinthstack/plugin-kit",
 	"bugs": "https://github.com/plinthstack/plugin-kit/issues",
@@ -30,12 +30,12 @@
 		"@wordpress/env": "^12.4.1",
 		"@wordpress/eslint-plugin": "^30.0.1",
 		"@wordpress/prettier-config": "^5.4.1",
-		"@wordpress/stylelint-config": "^27.2.0",
+		"@wordpress/stylelint-config": "^28.0.1",
 		"eslint": "^9.39.5",
 		"husky": "^9.1.7",
 		"lint-staged": "^17.7.1",
 		"prettier": "npm:wp-prettier@^3.9.6",
-		"stylelint": "^17.16.0",
+		"stylelint": "^18.1.0",
 		"stylelint-scss": "^7.5.0"
 	},
 	"scripts": {

@@ -28,6 +28,7 @@ Shared tooling and scaffold for PlinthStack WordPress plugins, shipped as a Comp
 ## Traps
 
 - After an npm dependency change, delete `tests/plugin/package-lock.json` and `tests/plugin/node_modules`, then run `npm install` there. A plain install keeps the old versions.
+- When a major update of a package and its peer, such as `@wordpress/stylelint-config` and stylelint, stops with `ERESOLVE`, run `npm uninstall` on both, restore `package.json`, then `npm install`. npm otherwise holds on to the locked versions.
 - `npm run` in `tests/plugin` can find a command in the kit's own `node_modules`, which hides a missing dependency. CI doesn't have that fallback.
 - The `ws` override belongs under `@wordpress/env`. At the top level it also changes the major version other packages get.
 - A new shared npm config also goes in `package.json` `files` and `exports`, and in the `npm` job's expected list in `ci.yml`.
