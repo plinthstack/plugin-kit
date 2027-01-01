@@ -62,7 +62,6 @@ jobs:
     uses: ./.github/workflows/static.yml # zizmor: ignore[self-repository] actionlint rejects $/
     with:
       working-directory: tests/plugin
-      js-tests: true
 
   tests:
     name: tests

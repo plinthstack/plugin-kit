@@ -10,6 +10,7 @@
 4. A self-test of `tests/phpstan-ids.php` for errors PHPStan reports outside any file.
 5. `plugin-kit sync` in a throwaway plugin that installs the kit and the sample package in `tests/sync/extension/` through Composer. It needs `jq`.
 6. `plugin-kit zip` in a throwaway plugin with a runtime package, compared with the list of files it should pack. It needs `jq` and `unzip`.
+7. `plugin-kit check` in a copy of the sample plugin, with stand-ins for Composer and npm, to check what it runs and how it reports a failure. It needs `jq`.
 
 Run `vendor/bin/phpcs` or `vendor/bin/phpstan analyse --memory-limit=1G` to check the kit alone.
 
@@ -20,7 +21,7 @@ Run `vendor/bin/phpcs` or `vendor/bin/phpstan analyse --memory-limit=1G` to chec
 3. Stylelint on the samples in `tests/stylelint/` the same way, then on Prettier-formatted stylesheets to check its fixes leave Prettier nothing to change.
 4. Lint-staged in a throwaway git repo, staging the PHPCS, ESLint, stylelint and Prettier samples to check which commits it blocks. It needs `composer install` first.
 5. The Playwright config, with each variable that changes its address, that it finds tests in a plugin's own `testDir`, and that it starts wp-env only when the site is down. No browser runs.
-6. The static workflow's `plugin-kit.json` step and `plugin-kit version`, on copies of `tests/plugin` with versions changed or lines removed, then that every check is set to run after one fails and every zizmor suppression gives a reason.
+6. The static workflow's `plugin-kit.json` step and `plugin-kit version`, on copies of `tests/plugin` with versions changed or lines removed, then that the workflow runs the plugin's `check` script and every zizmor suppression gives a reason.
 7. The tests workflow's matrix step, with fixed versions and each input.
 8. The release workflow's wordpress.org step, against a local Subversion repository. It needs `svn`, `svnadmin`, `rsync` and `zip`.
 9. Every Markdown file's relative links, heading anchors and `path:line` references, and that the input tables in these pages match the workflows, then the same check on a repo with one of each problem.
@@ -37,7 +38,7 @@ CI runs on every pull request and each push to `main`. `weekly.yml` also runs it
 |---|---|
 | `php` | `composer validate --strict`, then `composer test` |
 | `npm` | `composer install` (for the pre-commit test's PHPCS), `npm ci`, `npm test`, then the npm tarball holds exactly the paths in the job's expected list |
-| `static` | `static.yml` on the sample plugin in `tests/plugin`, with `js-tests` on |
+| `static` | `static.yml` on the sample plugin in `tests/plugin` |
 | `tests` | `tests.yml` on the sample plugin, with the default rows, browser tests included |
 | `database` | `database.yml` on the sample plugin, with the default databases |
 | `plugin-check` | `plugin-check.yml` on the sample plugin, without the rule that `Tested up to` names the latest WordPress |

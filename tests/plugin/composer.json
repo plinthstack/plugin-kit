@@ -21,6 +21,10 @@
 		}
 	},
 	"scripts": {
+		"check": [
+			"Composer\\Config::disableProcessTimeout",
+			"plugin-kit check"
+		],
 		"lint": "phpcs",
 		"analyze": "phpstan analyse --memory-limit=1G"
 	}

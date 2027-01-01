@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Runs static.yml's plugin-kit.json step and plugin-kit version on copies of tests/plugin with one file changed, and checks which pass.
-# Also checks that no failing check can hide a later one.
 set -u
 # shellcheck source=tests/lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -11,8 +10,8 @@ root=$PWD
 step() {
 	yq -e ".jobs.static.steps[] | select(.id == \"$1\" or .name == \"$1\") | .run" .github/workflows/static.yml
 }
-if ! read_kit=$(step kit) || ! step 'Check versions agree' | grep -qx 'composer exec plugin-kit -- version'; then
-	echo 'FAIL static.yml steps not found'
+if ! read_kit=$(step kit); then
+	echo 'FAIL static.yml step not found'
 	exit 1
 fi
 
@@ -85,14 +84,8 @@ empty() {
 	[ -z "$1" ]
 }
 
-# Prints each check whose condition does not hold both the cancelled guard and its own install step.
-unguarded() {
-	yq '.jobs.static.steps[] | select(.run and .id != "kit") | [.name // .run, (.run | test("^composer ") | tostring), (.run | test("^npm (run|audit)") | tostring), .if // ""] | @tsv' .github/workflows/static.yml |
-		awk -F '\t' '{ want = $2 == "true" ? "steps.composer.outcome" : $3 == "true" ? "steps.npm.outcome" : "steps." }
-			!index( $4, "!cancelled()" ) || !index( $4, want ) { print $1 } END { if ( NR < 10 ) print "too few steps read" }'
-}
-empty "$(unguarded)"
-report "static runs every check after one fails" $?
+[ "$(yq '.jobs.static.steps[-1] | .run + " " + .if' .github/workflows/static.yml)" = "composer run-script check \${{ !cancelled() && steps.composer.outcome == 'success' }}" ]
+report "static runs the plugin's check script, also after a failed npm ci" $?
 
 # Prints each zizmor suppression in the workflows that gives no reason.
 unexplained() {

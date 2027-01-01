@@ -143,11 +143,9 @@ class Zip {
 		if ( is_file( "{$dir}/auth.json" ) && false === getenv( 'COMPOSER_AUTH' ) ) {
 			$environment['COMPOSER_AUTH'] = (string) file_get_contents( "{$dir}/auth.json" );
 		}
-		// Composer sets the variable when it runs this command; its file may not be executable.
-		$binary = getenv( 'COMPOSER_BINARY' );
 		self::run(
 			array_merge(
-				$binary ? array( PHP_BINARY, $binary ) : array( 'composer' ),
+				Process::composer(),
 				array( 'install', '--quiet', '--no-dev', '--no-scripts', '--prefer-dist', '--optimize-autoloader', '--no-interaction', '--no-progress' )
 			),
 			$stage,

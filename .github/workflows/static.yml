@@ -15,14 +15,6 @@ on:
         description: Node version; defaults to the plugin's .nvmrc.
         type: string
         default: ''
-      js:
-        description: Run the npm install, lint, build and audit steps.
-        type: boolean
-        default: true
-      js-tests:
-        description: Run npm run test:js.
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -47,44 +39,19 @@ jobs:
         run: |
           jq -r 'if .requires_php then "php=\(.requires_php)"
             else error("plugin-kit.json needs requires_php") end' plugin-kit.json >>"$GITHUB_OUTPUT"
+          [ ! -f package.json ] || echo 'js=true' >>"$GITHUB_OUTPUT"
 
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ inputs.php-version || steps.kit.outputs.php }}
           coverage: none
 
-      # From here on each check runs even when an earlier one failed, so one run reports them all.
       - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
         id: composer
         with:
           working-directory: ${{ inputs.working-directory }}
 
-      - name: Validate plugin-kit.json
-        if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
-        run: composer exec plugin-kit -- validate
-
-      - name: Check generated files are current
-        if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
-        run: composer exec plugin-kit -- sync --check
-
-      - name: Check versions agree
-        if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
-        run: composer exec plugin-kit -- version
-
-      - name: Lint PHP
-        if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
-        run: composer run lint
-
-      - name: Analyse PHP
-        if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
-        run: composer run analyze
-
-      - name: Audit Composer dependencies
-        if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
-        run: composer audit
-
-      - if: ${{ !cancelled() && inputs.js && steps.kit.outcome == 'success' }}
-        id: node
+      - if: ${{ steps.kit.outputs.js }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ inputs.node-version }}
@@ -92,26 +59,10 @@ jobs:
           cache: npm
           cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
 
-      - if: ${{ !cancelled() && steps.node.outcome == 'success' }}
-        id: npm
+      - if: ${{ steps.kit.outputs.js }}
         run: npm ci
 
-      - name: Lint JavaScript
-        if: ${{ !cancelled() && steps.npm.outcome == 'success' }}
-        run: npm run lint:js
-
-      - name: Lint styles
-        if: ${{ !cancelled() && steps.npm.outcome == 'success' }}
-        run: npm run lint:css
-
-      - name: Run JavaScript unit tests
-        if: ${{ !cancelled() && inputs.js-tests && steps.npm.outcome == 'success' }}
-        run: npm run test:js
-
-      - name: Build
-        if: ${{ !cancelled() && steps.npm.outcome == 'success' }}
-        run: npm run build
-
-      - name: Audit npm dependencies
-        if: ${{ !cancelled() && steps.npm.outcome == 'success' }}
-        run: npm audit --audit-level=high
+      # Also after a failed npm ci, so one run reports every problem.
+      - name: Run every check
+        if: ${{ !cancelled() && steps.composer.outcome == 'success' }}
+        run: composer run-script check

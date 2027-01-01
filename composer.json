@@ -59,7 +59,8 @@
 			"phpstan analyse --memory-limit=1G --no-progress",
 			"tests/fixtures.sh",
 			"tests/sync.sh",
-			"tests/zip.sh"
+			"tests/zip.sh",
+			"tests/check.sh"
 		]
 	},
 	"config": {
