@@ -38,7 +38,7 @@ class Placeholders {
 					throw new RuntimeException( "{$target}: needs \"{$key}\" in plugin-kit.json, as one line of text" );
 				}
 				$keys[] = $key;
-				return $value;
+				return trim( $value );
 			},
 			$text
 		);

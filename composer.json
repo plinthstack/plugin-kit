@@ -41,7 +41,13 @@
 				".nvmrc": "templates/nvmrc",
 				".php-version": "templates/php-version",
 				".wp-env.json": "templates/wp-env.json",
+				"composer.json": "templates/composer.json",
 				"phpunit.xml.dist": "templates/phpunit.xml"
+			},
+			"lines": {
+				"{{ slug }}.php": "templates/lines/plugin-header",
+				"phpcs.xml": "templates/lines/phpcs",
+				"readme.txt": "templates/lines/readme"
 			}
 		}
 	},

@@ -1,0 +1,4 @@
+ * Plugin Name: {{ name }}
+ * Requires at least: {{ requires_wp }}
+ * Requires PHP: {{ requires_php }}
+ * Text Domain: {{ text_domain }}

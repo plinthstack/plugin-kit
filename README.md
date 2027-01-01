@@ -18,7 +18,7 @@ Shared tooling and scaffold for PlinthStack WordPress plugins
   }
   ```
 
-  `platform.php` is the plugin's `requires_php`. Without it, Composer on a newer PHP installs packages that the tests can't load on the minimum version.
+  `plugin-kit sync` keeps `platform.php` at the plugin's `requires_php`. Without it, Composer on a newer PHP installs packages that the tests can't load on the minimum version.
 
 ## Usage
 
@@ -30,7 +30,7 @@ Add `"$schema": "./vendor/plinthstack/plugin-kit/schema/plugin-kit.schema.json"`
 
 ### Generate files
 
-`vendor/bin/plugin-kit sync` writes the files that can't include the kit's config, from the kit's templates and the plugin's `plugin-kit.json`. Run it from the plugin's folder after changing `plugin-kit.json` or updating the kit, and commit the result.
+`vendor/bin/plugin-kit sync` writes the files that can't include the kit's config, and keeps the plugin's versions and name the same everywhere, from the kit's templates and the plugin's `plugin-kit.json`. Run it from the plugin's folder after changing `plugin-kit.json` or updating the kit, and commit the result.
 
 | File | Uses from `plugin-kit.json` |
 |---|---|
@@ -40,7 +40,16 @@ Add `"$schema": "./vendor/plinthstack/plugin-kit/schema/plugin-kit.schema.json"`
 | `.nvmrc` | Nothing. It holds the Node version the kit supports |
 | `.php-version` | `requires_php` |
 | `.wp-env.json` | `requires_wp` as `core`, `requires_php` as `phpVersion` |
+| `composer.json` | `requires_php` as `require.php` and `config.platform.php`. Run `composer update` after it changes |
 | `phpunit.xml.dist` | Nothing. It runs the `*Test.php` files anywhere in `tests/` |
+
+**In files the plugin writes itself, `sync` sets only these values.** It keeps the line's spacing and everything else. It finds plugin headers as WordPress does, and sets every `<config>` line with the name, since PHPCS uses the last one. When a line is missing, `sync` stops and prints the line to add.
+
+| File | Lines |
+|---|---|
+| `<slug>.php` | `Plugin Name`, `Requires at least`, `Requires PHP`, `Text Domain` |
+| `readme.txt` | The `=== Name ===` title, `Requires at least`, `Tested up to`, `Requires PHP` |
+| `phpcs.xml` | `minimum_wp_version`, `testVersion` |
 
 **A plugin's own lines go in a local section**, which `sync` never changes. `.nvmrc` and `.php-version` hold one value, so they have none and `sync` always sets them:
 
@@ -75,12 +84,14 @@ A Composer package adds its own templates and `plugin-kit.json` keys through its
 | Key | Holds |
 |---|---|
 | `templates` | Each file to write, relative to the plugin, and its template, relative to the package |
+| `lines` | Each file the plugin writes itself, and a template of the lines to keep current in it. A file's path can use a placeholder, as in `{{ slug }}.php` |
 | `schema` | A JSON Schema file. Only its `properties` and `required` are read, and a property can use the kit's `#/definitions/version` |
 
 - `{{ docs_url }}` in a template becomes the value of `docs_url`, which must be one line of text. A placeholder without a value stops `sync`. GitHub's `${{ … }}` stays as it is.
 - A local section is a `plugin-kit:local <name>` line and a `plugin-kit:end <name>` line, each in a comment of the file's format. Names use letters, digits, `_` and `-`. Lines between them in the template are only the first content.
-- In a `.json` file, `sync` sets each top-level key whose name or value in the template has a placeholder. The other keys are only the first content.
-- Two packages that write the same file or declare the same key stop every command with an error naming both.
+- In a `.json` file, `sync` sets each key whose name or value in the template has a placeholder, at any depth. The other keys are only the first content.
+- Each line in a `lines` template has one placeholder. In an XML file it sets an attribute, such as `value="{{ requires_wp }}"`. Several packages can set lines in one file.
+- Two packages that write the same file, set the same line or declare the same key stop every command with an error naming both.
 
 `tests/sync/extension/` is a working example.
 
@@ -92,11 +103,12 @@ A plugin's `phpcs.xml` includes the shared ruleset, then adds its own values:
 <file>.</file>
 <arg name="basepath" value="."/>
 <rule ref="vendor/plinthstack/plugin-kit/phpcs/ruleset.xml"/>
+<config name="minimum_wp_version" value="6.7"/>
 <config name="text_domain" value="plinthstack-demo"/>
 <config name="testVersion" value="8.1-"/>
 ```
 
-- `testVersion` is required: PHPCompatibility stops with an internal error without it.
+- `plugin-kit sync` sets `minimum_wp_version` and `testVersion`. Without `testVersion`, PHPCompatibility stops with an internal error.
 - Rules added after the include override the kit's.
 - The kit sets no `<config>` values, since PHPCS would let them override the plugin's.
 - For PHPCompatibility 10's PHP 8 checks, also require `"phpcompatibility/php-compatibility": "^10.0@alpha"`.

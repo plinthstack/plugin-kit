@@ -23,9 +23,13 @@ class Sync {
 	public static function check( string $dir ): array {
 		return self::each(
 			$dir,
-			fn( GeneratedFile $template, string $target, ?string $current ): array => null === $current
-				? array( "{$target}: missing; run plugin-kit sync" )
-				: $template->problems( $current )
+			function ( GeneratedFile $template, string $target, ?string $current ): array {
+				if ( null !== $current ) {
+					return $template->problems( $current );
+				}
+				$template->render( null );
+				return array( "{$target}: missing; run plugin-kit sync" );
+			}
 		);
 	}
 
@@ -80,19 +84,37 @@ class Sync {
 		try {
 			$values    = get_object_vars( Extensions::json( "{$dir}/plugin-kit.json" ) );
 			$templates = Extensions::templates();
+			$lines     = Extensions::lines( $values, $templates );
 		} catch ( RuntimeException $exception ) {
 			return array( $exception->getMessage() );
 		}
 
-		foreach ( $templates as $target => $source ) {
+		foreach ( array_keys( $templates + $lines ) as $target ) {
 			try {
-				$current  = is_file( "{$dir}/{$target}" ) ? (string) file_get_contents( "{$dir}/{$target}" ) : null;
-				$template = str_ends_with( $target, '.json' ) ? new JsonTemplate( $target, $source, $values ) : new Template( $target, $source, $values );
-				array_push( $problems, ...$callback( $template, $target, $current ) );
+				$current = is_file( "{$dir}/{$target}" ) ? (string) file_get_contents( "{$dir}/{$target}" ) : null;
+				array_push( $problems, ...$callback( self::file( $target, $templates[ $target ] ?? null, $lines[ $target ] ?? array(), $values ), $target, $current ) );
 			} catch ( RuntimeException $exception ) {
 				$problems[] = $exception->getMessage();
 			}
 		}
 		return $problems;
+	}
+
+	/**
+	 * Returns the object that renders a file.
+	 *
+	 * @param string       $target The file's path, relative to the plugin.
+	 * @param string|null  $source Its template's path, when it has one.
+	 * @param array        $lines  Otherwise, the package and path of each template of lines in it.
+	 * @param array<mixed> $values The plugin-kit.json values.
+	 * @return GeneratedFile
+	 *
+	 * @phpstan-param list<array{package: string, path: string}> $lines
+	 */
+	private static function file( string $target, ?string $source, array $lines, array $values ): GeneratedFile {
+		if ( null === $source ) {
+			return new Lines( $target, $lines, $values );
+		}
+		return str_ends_with( $target, '.json' ) ? new JsonTemplate( $target, $source, $values ) : new Template( $target, $source, $values );
 	}
 }

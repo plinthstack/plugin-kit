@@ -1,0 +1,4 @@
+=== {{ name }} ===
+Requires at least: {{ requires_wp }}
+Tested up to: {{ tested_up_to }}
+Requires PHP: {{ requires_php }}

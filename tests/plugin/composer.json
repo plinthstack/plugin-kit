@@ -5,6 +5,9 @@
 	"repositories": [
 		{ "type": "path", "url": "../.." }
 	],
+	"require": {
+		"php": ">=8.1"
+	},
 	"require-dev": {
 		"plinthstack/plugin-kit": "@dev"
 	},
