@@ -254,6 +254,7 @@ A new shared config goes in `package.json` `files` and `exports`, and, with ever
 
 ### Dependencies
 
-- Dependabot checks the Composer, npm and GitHub Actions dependencies weekly, for releases at least 7 days old. Each ecosystem gets one PR for its minor and patch updates, and one PR per major update. Security updates skip the wait.
-- The actionlint image is bumped by hand, since Dependabot skips `docker://` references.
+- Dependabot checks the Composer, npm and GitHub Actions dependencies weekly, for releases at least 7 days old. Each ecosystem gets one PR for its minor and patch updates, and one PR per major update. Composer and npm security updates skip the wait.
+- Every action is pinned to a commit SHA with its release in a comment, and Dependabot updates both. The comment uses the release's exact name, such as `v7.0.1` or `2.41.0`. GitHub sends no security alerts for actions pinned this way, so a fix arrives with the weekly update, or sooner by changing the pin by hand.
+- The actionlint image is pinned by tag and digest in `ci.yml` and bumped by hand, since Dependabot skips `docker://` references.
 - Dependabot skips major versions of ESLint, stylelint and stylelint-scss (see ESLint and Stylelint above) and of PHPUnit, which the WordPress test library needs at 9.
