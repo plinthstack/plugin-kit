@@ -1,0 +1,2 @@
+<config name="minimum_wp_version" value="{{ requires_wp }}"/>
+<config name="testVersion" value="{{ requires_php }}-"/>

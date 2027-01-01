@@ -6,6 +6,7 @@
 	<exclude-pattern>*/vendor/*</exclude-pattern>
 	<arg name="basepath" value="."/>
 	<rule ref="vendor/plinthstack/plugin-kit/phpcs/ruleset.xml"/>
+	<config name="minimum_wp_version" value="6.7"/>
 	<config name="text_domain" value="plinthstack-demo"/>
 	<config name="testVersion" value="8.1-"/>
 </ruleset>

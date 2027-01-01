@@ -1,0 +1,10 @@
+{
+	"require": {
+		"php": ">={{ requires_php }}"
+	},
+	"config": {
+		"platform": {
+			"php": "{{ requires_php }}"
+		}
+	}
+}

@@ -26,26 +26,92 @@ class Extensions {
 		$templates = array();
 		$owners    = array();
 		foreach ( self::declarations() as $package => $declaration ) {
-			$declared = $declaration['extra']->templates ?? new stdClass();
-			if ( ! $declared instanceof stdClass ) {
-				throw new RuntimeException( "{$package}: extra.plugin-kit.templates must be an object" );
-			}
-			foreach ( get_object_vars( $declared ) as $target => $source ) {
-				$target = (string) $target;
-				if ( ! preg_match( '#^[^/\\\\:]+(/[^/\\\\:]+)*$#', $target ) || array_intersect( array( '.', '..' ), explode( '/', $target ) ) ) {
-					throw new RuntimeException( "{$package}: template target \"{$target}\" must be a path inside the plugin" );
-				}
+			foreach ( self::files( $package, $declaration, 'templates' ) as $target => $source ) {
+				self::inside( $package, $target );
 				// File names that differ only in case are one file on macOS and Windows.
 				$key = strtolower( $target );
 				if ( isset( $owners[ $key ] ) ) {
 					throw new RuntimeException( "{$target}: written by both {$owners[ $key ]} and {$package}" );
 				}
 				$owners[ $key ]       = $package;
-				$templates[ $target ] = self::file( $package, $declaration['path'], $source );
+				$templates[ $target ] = $source;
 			}
 		}
 		ksort( $templates );
 		return $templates;
+	}
+
+	/**
+	 * Returns the line templates of each file whose lines sync keeps current.
+	 *
+	 * @param array<mixed>          $values    The plugin-kit.json values, which a target path can use.
+	 * @param array<string, string> $templates The files that have a template.
+	 * @return array Each template's package and path, by target path.
+	 * @throws RuntimeException When a declaration is invalid, or a file also has a template or another spelling.
+	 *
+	 * @phpstan-return array<string, list<array{package: string, path: string}>>
+	 */
+	public static function lines( array $values, array $templates ): array {
+		$lines     = array();
+		$spellings = array();
+		$written   = array_change_key_case( $templates );
+		foreach ( self::declarations() as $package => $declaration ) {
+			foreach ( self::files( $package, $declaration, 'lines' ) as $target => $path ) {
+				$target = Placeholders::fill( $package, $target, $values )['text'];
+				self::inside( $package, $target );
+				$key = strtolower( $target );
+				if ( isset( $written[ $key ] ) ) {
+					throw new RuntimeException( "{$target}: has both a template and lines from {$package}" );
+				}
+				// File names that differ only in case are one file on macOS and Windows.
+				if ( ( $spellings[ $key ] ?? $target ) !== $target ) {
+					throw new RuntimeException( "{$target}: {$package} spells it differently from another package's {$spellings[ $key ]}" );
+				}
+				$spellings[ $key ]  = $target;
+				$lines[ $target ][] = array(
+					'package' => $package,
+					'path'    => $path,
+				);
+			}
+		}
+		ksort( $lines );
+		return $lines;
+	}
+
+	/**
+	 * Returns the files one package declares.
+	 *
+	 * @param string $package     Package name.
+	 * @param array  $declaration The package's declaration.
+	 * @param string $kind        `templates` or `lines`.
+	 * @return array<string, string> Absolute template paths by target path.
+	 * @throws RuntimeException When the declaration is not an object, or a template is missing.
+	 *
+	 * @phpstan-param array{path: string, extra: stdClass} $declaration
+	 */
+	private static function files( string $package, array $declaration, string $kind ): array {
+		$declared = $declaration['extra']->{ $kind } ?? new stdClass();
+		if ( ! $declared instanceof stdClass ) {
+			throw new RuntimeException( "{$package}: extra.plugin-kit.{$kind} must be an object" );
+		}
+		$files = array();
+		foreach ( get_object_vars( $declared ) as $target => $source ) {
+			$files[ (string) $target ] = self::file( $package, $declaration['path'], $source );
+		}
+		return $files;
+	}
+
+	/**
+	 * Stops when a target is outside the plugin.
+	 *
+	 * @param string $package Package name.
+	 * @param string $target  The target path.
+	 * @throws RuntimeException When it is.
+	 */
+	private static function inside( string $package, string $target ): void {
+		if ( ! preg_match( '#^[^/\\\\:]+(/[^/\\\\:]+)*$#', $target ) || array_intersect( array( '.', '..' ), explode( '/', $target ) ) ) {
+			throw new RuntimeException( "{$package}: template target \"{$target}\" must be a path inside the plugin" );
+		}
 	}
 
 	/**
