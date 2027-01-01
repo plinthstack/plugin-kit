@@ -178,7 +178,7 @@ jobs:
               exit 0
             fi
             # It would replace the newer version for every site. No readme, and a Stable tag of trunk, count as older.
-            if php -r 'exit( version_compare( $argv[1], $argv[2], "<" ) ? 0 : 1 );' "$VERSION" "$live"; then
+            if LIVE=$live php -r 'exit( version_compare( getenv( "VERSION" ), getenv( "LIVE" ), "<" ) ? 0 : 1 );'; then
               echo "::error::Version $VERSION is older than $live, which is live on wordpress.org"
               exit 1
             fi
