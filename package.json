@@ -8,12 +8,15 @@
 		"README.md",
 		"eslint.config.js",
 		"lint-staged.config.js",
+		"playwright.config.js",
+		"playwright.global-setup.js",
 		"prettier.config.js",
 		"stylelint.config.js"
 	],
 	"exports": {
 		"./eslint": "./eslint.config.js",
 		"./lint-staged": "./lint-staged.config.js",
+		"./playwright": "./playwright.config.js",
 		"./prettier": "./prettier.config.js",
 		"./stylelint": "./stylelint.config.js"
 	},
@@ -27,6 +30,8 @@
 		"url": "git+https://github.com/plinthstack/plugin-kit.git"
 	},
 	"dependencies": {
+		"@playwright/test": "^1.66.1",
+		"@wordpress/e2e-test-utils-playwright": "^3.5.1",
 		"@wordpress/env": "^12.4.1",
 		"@wordpress/eslint-plugin": "^30.0.1",
 		"@wordpress/prettier-config": "^5.4.1",
@@ -39,7 +44,7 @@
 		"stylelint-scss": "^7.5.0"
 	},
 	"scripts": {
-		"test": "s=0; for t in prettier eslint stylelint lint-staged static matrix docs; do tests/$t.sh || s=1; done; exit $s"
+		"test": "s=0; for t in prettier eslint stylelint lint-staged playwright static matrix docs; do tests/$t.sh || s=1; done; exit $s"
 	},
 	"overrides": {
 		"@wordpress/env": {

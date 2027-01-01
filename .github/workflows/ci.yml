@@ -53,7 +53,7 @@ jobs:
         shell: bash
         run: |
           packed=$(npm pack --dry-run --json --ignore-scripts | jq -r '.[0].files[].path' | LC_ALL=C sort)
-          diff <(printf '%s\n' LICENSE README.md eslint.config.js lint-staged.config.js package.json prettier.config.js stylelint.config.js | LC_ALL=C sort) <(echo "$packed")
+          diff <(printf '%s\n' LICENSE README.md eslint.config.js lint-staged.config.js package.json playwright.config.js playwright.global-setup.js prettier.config.js stylelint.config.js | LC_ALL=C sort) <(echo "$packed")
 
   static:
     name: static

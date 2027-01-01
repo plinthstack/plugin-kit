@@ -9,7 +9,7 @@ Shared tooling and scaffold for PlinthStack WordPress plugins, shipped as a Comp
 | `bin/plugin-kit`, `src/` | The PHP command and its classes |
 | `schema/` | The JSON Schema for a plugin's `plugin-kit.json` |
 | `phpcs/`, `phpstan/` | The shared PHP configs that plugins include |
-| `eslint.config.js`, `lint-staged.config.js`, `prettier.config.js`, `stylelint.config.js` | The shared npm configs that plugins extend |
+| `eslint.config.js`, `lint-staged.config.js`, `playwright.config.js` (with `playwright.global-setup.js`), `prettier.config.js`, `stylelint.config.js` | The shared npm configs that plugins extend |
 | `phpcs.xml`, `phpstan.neon.dist` | The kit's checks on its own PHP |
 | `.github/workflows/static.yml`, `.github/workflows/tests.yml`, `.github/workflows/database.yml` | Reusable workflows that plugins call |
 | `.github/workflows/ci.yml`, `.github/workflows/weekly.yml` | The kit's own CI, and its Monday run |

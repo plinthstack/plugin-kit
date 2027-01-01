@@ -143,6 +143,25 @@ Its `package.json` sets `"prepare": "husky || true"` under `scripts`, and its `.
 - `|| true` keeps an install without dev dependencies, such as `npm ci --omit=dev`, from failing on the missing `husky`.
 - Husky installs the hook only when the plugin folder is the git repository's root; inside a larger repo it installs nothing.
 
+### Playwright
+
+The npm package brings Playwright, WordPress's e2e test utils and a config. A plugin's `playwright.config.js` adds its test folder:
+
+```js
+module.exports = {
+	...require( '@plinthstack/plugin-kit/playwright' ),
+	testDir: './tests/e2e',
+};
+```
+
+Its `package.json` sets `"test:e2e": "playwright test"` under `scripts`, and its `.gitignore` lists `artifacts/`, where traces and screenshots of failed tests go. Before the first run on a computer, install the browser with `npx playwright install chromium`.
+
+- Tests run as the admin on `http://localhost:8888`, wp-env's default, or on `WP_ENV_PORT`'s port. Set `WP_BASE_URL` for any other address. For an HTTPS site with a self-signed certificate, also set `NODE_EXTRA_CA_CERTS` to the certificate's file, or the login fails.
+- If nothing runs there, the setup runs `npm run wp-env start` and waits for it to finish.
+- Tests change that site's content. To keep them off the development site, set `WP_BASE_URL=http://localhost:8889`, the separate test site wp-env still starts unless `testsEnvironment` is `false`.
+- A plugin that lists its own `@playwright/test` or `@wordpress/e2e-test-utils-playwright` removes them. Two copies of Playwright stop every test with `Requiring @playwright/test second time`.
+- ESLint accepts imports of both packages in an `e2e` folder.
+
 ### Static checks workflow
 
 A plugin's CI calls the reusable workflow:
@@ -183,7 +202,13 @@ jobs:
     uses: plinthstack/plugin-kit/.github/workflows/tests.yml@v1
 ```
 
-Each row starts WordPress with `npm run wp-env start`, then runs `npm run test:php`, or `npm run test:php:multisite` on a multisite row. The npm package brings `@wordpress/env`.
+Each row runs these in order:
+
+1. `npm run wp-env start`. The npm package brings `@wordpress/env`.
+2. `npm run test:php`, or `npm run test:php:multisite` on a multisite row.
+3. `npm run build`, then `npm run test:e2e` with the [Playwright config](#playwright), except on a multisite row. Traces and screenshots of failed tests are kept as an artifact for 7 days.
+
+**The plugin defines those scripts.** One without browser tests sets `e2e: false`; otherwise its rows fail on the missing `test:e2e` script.
 
 | Rows | When |
 |---|---|
@@ -200,6 +225,7 @@ Versions come from api.wordpress.org and php.net when the job runs; a PHP releas
 | `working-directory` | `.` | The plugin's folder in the repository |
 | `full` | `false` | Adds the `full: true` rows above |
 | `multisite` | `true` | `false` drops the multisite row |
+| `e2e` | `true` | `false` skips the browser tests |
 | `include` | `[]` | Extra rows as JSON, such as `[{"wp": "6.8", "php": "8.3", "multisite": true}]`; `floor` and `latest` work as versions |
 | `exclude` | `[]` | Rows to drop, in the same form |
 | `node-version` | the plugin's `.nvmrc` | Node version for the job |
@@ -252,11 +278,12 @@ Run `vendor/bin/phpcs` or `vendor/bin/phpstan analyse --memory-limit=1G` to chec
 2. ESLint on the samples in `tests/eslint/`, with the kit's config and a plugin override, compared with each expected list of rule IDs, then on a plugin-shaped folder to check it skips `build/` and `vendor/`.
 3. Stylelint on the samples in `tests/stylelint/` the same way, then on Prettier-formatted stylesheets to check its fixes leave Prettier nothing to change.
 4. Lint-staged in a throwaway git repo, staging the PHPCS, ESLint, stylelint and Prettier samples to check which commits it blocks. It needs `composer install` first.
-5. The static workflow's `plugin-kit.json` and version steps, on copies of `tests/plugin` with versions changed or lines removed, then that every check is set to run after one fails and every zizmor suppression gives a reason.
-6. The tests workflow's matrix step, with fixed versions and each input.
-7. Every Markdown file's relative links, heading anchors and `path:line` references, and that the input tables above match the workflows, then the same check on a repo with one of each problem.
+5. The Playwright config, with each variable that changes its address, that it finds tests in a plugin's own `testDir`, and that it starts wp-env only when the site is down. No browser runs.
+6. The static workflow's `plugin-kit.json` and version steps, on copies of `tests/plugin` with versions changed or lines removed, then that every check is set to run after one fails and every zizmor suppression gives a reason.
+7. The tests workflow's matrix step, with fixed versions and each input.
+8. Every Markdown file's relative links, heading anchors and `path:line` references, and that the input tables above match the workflows, then the same check on a repo with one of each problem.
 
-Suites 5 to 7 need the Go `yq` (mikefarah/yq) v4, not the Python one. All seven suites run even when one fails.
+Suites 6 to 8 need the Go `yq` (mikefarah/yq) v4, not the Python one. All eight suites run even when one fails.
 
 `tests/gate.sh` runs every CI check except the WordPress and database test matrices, with the commands read from the workflow files. The sample plugin runs in a clean copy, as in CI. The script needs Composer, Docker, `gh` and `yq`, and switches to a supported Node version when nvm has one. PHP checks use the local PHP version, and it prints a note when that differs from CI's.
 
@@ -269,7 +296,7 @@ CI runs on every pull request and each push to `main`. `weekly.yml` also runs it
 | `php` | `composer validate --strict`, then `composer test` |
 | `npm` | `composer install` (for the pre-commit test's PHPCS), `npm ci`, `npm test`, then the npm tarball holds exactly the paths in the job's expected list |
 | `static` | `static.yml` on the sample plugin in `tests/plugin`, with `js-tests` on |
-| `tests` | `tests.yml` on the sample plugin, with the default rows |
+| `tests` | `tests.yml` on the sample plugin, with the default rows, browser tests included |
 | `database` | `database.yml` on the sample plugin, with the default databases |
 | `actionlint` | `.github/workflows/`; run it locally with `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.12` |
 | `zizmor` | Security of `.github/`, including pinned actions with known vulnerabilities; run it locally with `GH_TOKEN="$(gh auth token)" docker run --rm -v "$PWD":/repo -w /repo -e GH_TOKEN ghcr.io/zizmorcore/zizmor:1.34.0 --strict-collection .github`. Suppress a finding with `# zizmor: ignore[<audit>] <reason>` on its line |

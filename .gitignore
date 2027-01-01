@@ -3,3 +3,4 @@ node_modules/
 tests/plugin/build/
 tests/plugin/composer.lock
 tests/plugin/.phpunit.result.cache
+tests/plugin/artifacts/
